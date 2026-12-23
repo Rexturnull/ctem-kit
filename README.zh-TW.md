@@ -176,6 +176,14 @@ ctem-kit/
     └── remediation-report-template.md
 ```
 
+## 刪除保護 Hook
+
+`.github/hooks/block-destructive.json` 與 `block-destructive.sh` 是 Copilot CLI 的 `preToolUse` hook（需要 `python3`），遇到刪除類 shell 指令時回覆「刪除類操作需要擁有者同意：<指令>」。
+
+- **攔截範圍**：`rm`、`rmdir`、`unlink`、`shred`、`find -delete` / `-exec rm`、`git rm`、`git clean`、`git branch -d/-D`、`git push --delete` / `:branch` / `--force` / `-f` / `--force-with-lease`、`git reset --hard`、`git worktree remove`、`gh repo/release ... delete`、`gh pr close --delete-branch`、`gh api -X DELETE`、`curl -X DELETE` 等；也會辨識 `bash -c`、`$(...)`、反引號與 `sudo` / `xargs` / `env` 包裝，commit 訊息等引號內的文字不會誤判；其餘指令一律放行。
+- **處理方式**：互動式 CLI 會跳出確認提示，由擁有者決定是否執行；自動化 worker（autopilot、雲端 agent 等無法提問的環境）會直接被擋下，這類指令須由擁有者在自己的終端機手動執行。
+- **限制**：此 hook 只約束 Copilot agent（含 Orca worker），並非安全沙箱；擁有者本人的終端機、或以其他方式（例如腳本內部刪檔）達成的刪除不受限制。
+
 ## 授權
 
 MIT
