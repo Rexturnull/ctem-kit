@@ -80,7 +80,8 @@ When starting a new session (after passing Session Start Protection):
    d. Validation inconclusive → recommend rerun **Validation** (max 2 retries; count entries in Backtrack History where `To Phase` = Validation to determine current retry count)
    e. No new findings, results conclusive → proceed to next phase
 5. Produce ONE clear recommendation (not multiple competing suggestions).
-6. If user explicitly requests override or backtrack, apply the Phase Skip / Override Policy (`ctem-state-protocol.instructions.md`) and record the reason in the Transition Log with `TYPE: override`.
+6. A `manual-backtrack` (re-entering an already-`completed`/`skipped` phase to redo it, e.g. "Go back to Validation") is NOT a skip/override — it does not invoke the Phase Skip / Override Policy at all. Record it in the Transition Log with `TYPE: backtrack`, naming the reason and whether it was user-requested or recommended by this Backtrack Check.
+7. A `manual-override` (skipping an upcoming phase ahead, e.g. "Skip to Mobilization") DOES invoke the Phase Skip / Override Policy (`ctem-state-protocol.instructions.md`) — it governs exactly what may and may not be relaxed (e.g. Scoping's core fields are never skippable). Record it in the Transition Log with `TYPE: override`, naming every phase being skipped and citing the user's explicit request as the reason.
 
 # Interaction Protocol
 
