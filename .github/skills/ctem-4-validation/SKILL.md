@@ -68,9 +68,9 @@ Before starting the Validation workflow:
    - Host-Level Compensating Controls (for in-place scoring)
    - Overall Risk Level (pre-validation baseline)
 6. Read `### Discovery Summary` from `ctem-state.md` to extract:
-   - Open Services Detected (basis for exploratory tasks)
+   - Open Services Detected (for cross-checking Service Keys and scope approval)
    - Tools Used (context for what has already been scanned)
-   - Observation–Hypothesis Ledger — every row with Status `untested` is a candidate exploratory VTT task; this is the primary source of exploratory tasks (not a generic fixed list)
+   - Observation–Hypothesis Ledger — this is the **sole source** of exploratory VTT tasks; every row with Status `untested` or `inconclusive` becomes a candidate exploratory task citing its Hyp ID. Validation never generates an exploratory task from a generic per-service-type list; see [vtt-protocol.md](./references/vtt-protocol.md) and [validation-modules.md](./references/validation-modules.md) for the ledger-grounded initialization rules.
 7. Read the Session ID from `ctem-state.md` → `Session Info`.
 8. Read the asset file at `reports/assets/<hostname-or-ip>.md` to extract:
    - Exposure Registry (full exposure records with history)
@@ -96,7 +96,8 @@ Before any validation, load all upstream data and build the initial VTT.
 7. **Read [vtt-protocol.md](./references/vtt-protocol.md)** for VTT format rules and initialization logic.
 8. VRM initializes the VTT using the `VRM_INIT_VTT` prompt with the Prioritized Exposure List:
    - One root task per open exposure, ordered by Adjusted Severity descending.
-   - For each `untested` row in Discovery's Observation–Hypothesis Ledger, add an exploratory sub-task under the corresponding service that tests that specific hypothesis — derived from what Discovery actually observed, not a generic per-service template (e.g. not a blanket "try directory enumeration / credential testing / injection testing on every service" pass). Where a ledger row's service has no corresponding root task (no exposure was registered for it yet), still add the exploratory sub-task so the hypothesis gets tested.
+   - The Observation–Hypothesis Ledger is the sole source of exploratory tasks: for every ledger row with Status `untested` or `inconclusive`, add one exploratory sub-task under the corresponding Service Key's root task, phrased as a direct test of that row's hypothesis and citing its Hyp ID — derived from what Discovery (or a prior Validation pass) actually observed, never a generic per-service template (not a blanket "try directory enumeration / credential testing / injection testing on every service" pass). Where a ledger row's service has no corresponding exposure root task yet, still add an "Explore `<Service Key>`" root task so the hypothesis gets tested.
+   - Exclude any ledger row whose Service Key corresponds to a Discovery service marked `No` or `Unexpected` unless the user has since approved it in-scope.
    - An "Attack Path Analysis" section at the end (initially empty, populated dynamically).
 9. VGM generates the step-by-step guide for the first validation task.
 10. Present the initial VTT and first task to the user:
@@ -126,7 +127,7 @@ For the highest-priority to-do task in the VTT, VRM and VGM collaborate to produ
    - Step-by-step "Recommended steps:" with exact commands (target IP filled in).
    - Result interpretation guidance: what indicates `confirmed`, `false-positive`, or `inconclusive`.
 4. **Read [validation-tools.md](./references/validation-tools.md)** for tool command references when generating commands.
-5. Present the plan to the user. Nearly all validation commands are **attack-class** under [ctem-tool-execution-protocol.instructions.md](../../instructions/ctem-tool-execution-protocol.instructions.md) (they attempt access, send payloads, or test credentials) — obtain individual consent, with the required plain-language what/why/risk/expected-result disclosure, before executing any command directly; the user may instead run it manually and paste back results as before. Purely passive confirmation commands (e.g. re-reading a banner with no auth attempt) are scan-class and may ride on Discovery's batch consent if still in effect.
+5. Present the plan to the user. Nearly all validation commands are **attack-class** under [ctem-tool-execution-protocol.instructions.md](../../instructions/ctem-tool-execution-protocol.instructions.md) (they attempt access, send payloads, or test credentials) — obtain individual consent, with the required plain-language what/why/risk/expected-result disclosure, before executing any command directly; the user may instead run it manually and paste back results as before. Purely passive confirmation commands (e.g. re-reading a banner with no auth attempt) are scan-class and need this phase's own batch consent — Validation's batch consent is independent of Discovery's and must be (re-)obtained at the start of this phase; it never carries over from another phase, even earlier in the same session. A command whose classification is ambiguous (mixed read/write behavior, uncertain side effects) is always treated as attack-class in full — never partially covered by batch consent.
 
 This step happens once at initialization and then repeats within the Step 2 loop.
 
@@ -148,8 +149,8 @@ REPEAT:
      b. Provide a validation judgment: confirmed / false-positive / inconclusive.
      c. If a new finding is discovered → flag as NEW FINDING with classification.
      d. If the result resolves an Observation–Hypothesis Ledger row carried over
-        from Discovery → report which row, and the new Status (verified / ruled-out)
-        with Evidence.
+        from Discovery → report which row, and the new Status (one of `verified`,
+        `ruled-out`, or `inconclusive` — never leave it `untested`) with Evidence/Reason.
 
   3. VRM receives VPM summary and updates the VTT:
      a. Mark completed tasks.
@@ -202,7 +203,7 @@ Present the in-place scoring result:
 > | Field | Value |
 > |-------|-------|
 > | Exposure ID | EXP-005 |
-> | Title | Credential File on FTP |
+> | Title | Leaked API Key in Object-Storage Bucket Listing |
 > | Type | information-disclosure |
 > | Raw Severity | high |
 > | Adjusted Severity | critical (Base=critical, +1 confirmed-in-wild, 0 controls, net +1→capped) |
@@ -228,7 +229,11 @@ The user may accept (triggering a backtrack) or override (continue validation, n
 After the validation loop ends, perform a final attack path analysis.
 
 **Actions:**
-1. **Chain-step registration gate (mandatory, run before building any chain entry):** walk every candidate chain under consideration step by step. For any step that itself constitutes an **independently exploitable condition** — e.g. obtaining valid access or credentials to a service, achieving unauthorized read or write of data, executing code, or any other outcome that would stand on its own as a reportable exposure even outside this chain — check whether it already has its own Exposure ID. If it does not, register it now via the In-Place Exposure Registration procedure above (classify, assign ID, score, record), **before** including that step in the attack path narrative. A step's role as "part of a chain" and its status as "independently registered as an exposure" are two different things — do not let the first substitute for the second.
+1. **Chain-step registration gate (mandatory, run before building any chain entry):** walk every candidate chain under consideration step by step and classify each step as exactly one of the following two kinds — they are never interchangeable:
+   - **Exposure-ID step**: the step itself constitutes an **independently exploitable condition** — e.g. obtaining valid access or credentials to a service, achieving unauthorized read or write of data, executing code, or any other outcome that would stand on its own as a reportable exposure even outside this chain. Every such step MUST have its own Exposure ID before it can appear in the chain. If it does not yet have one, register it now via the In-Place Exposure Registration procedure above (classify, assign ID, score, record), **before** including that step in the attack path narrative.
+   - **Narrative precondition / causal link**: the step is not independently exploitable on its own — it is context needed to explain *how* one Exposure-ID step enables the next (e.g. "the service's default configuration exposes this path," "the resulting session token is then reused against..."). This kind of step never gets an Exposure ID; label it explicitly as a precondition in the chain description so it is never mistaken for an Exposure-ID step (see the Attack Path entry format below — only label actual steps in the `Chain` column, and describe preconditions only in the `Description` narrative).
+
+   A step's role as "part of a chain" and its status as "independently registered as an exposure" are two different things — do not let the first substitute for the second, and do not assign an Exposure ID to a step that is not independently exploitable merely so it can appear in the `Chain` column.
 2. VRM reviews all `confirmed` exposures (including newly discovered and newly registered chain-step ones).
 3. Identify chains where one exposure's exploitation enables or amplifies another.
 4. For each chain, generate an Attack Path entry:
@@ -255,7 +260,7 @@ Write validation results to all target locations.
 **Observation–Hypothesis Ledger (carried from Discovery):**
 - Update the Status and Evidence/Reason for every row tested this session.
 - Any row promoted to an Exposure ID records that ID in its Evidence/Reason field.
-- Rows still `untested` at the end of Validation remain `untested` with a reason (e.g. "not reached this session") — do not silently drop them; they persist for a future session or are explicitly accepted as a gap.
+- No row may remain `untested` when Validation completes. Every row must end this phase as `verified`, `ruled-out`, `inconclusive` (attempted, no definitive result — e.g. user declined the specific attack-class command), or `deferred-accepted` (knowingly left unresolved with a recorded `ACCEPTED (user, <timestamp>): <reason>` entry). Do not conflate these: an untouched row is not automatically `inconclusive`, and a row the user declined to test is not `deferred-accepted` unless the user explicitly signs off on leaving it unresolved.
 
 **Current Risk Summary table (immediate update):**
 - Recalculate after removing false-positives from risk computation.
@@ -289,7 +294,7 @@ Write under `## Phase Summaries` as `### Validation Summary`. If a previous Vali
 | # | Exposure ID | Title | Adjusted Severity | Validation Status | Evidence Summary | Attack Path |
 |---|-------------|-------|-------------------|-------------------|------------------|-------------|
 | 1 | EXP-001 | ... | critical | confirmed | <brief evidence> | AP-001 |
-| 2 | EXP-002 | ... | low | false-positive | <brief evidence> | — |
+| 2 | EXP-002 | ... | low | false-positive | <brief evidence> | N/A (not part of any attack path) |
 
 #### Newly Discovered During Validation
 
@@ -301,15 +306,15 @@ Write under `## Phase Summaries` as `### Validation Summary`. If a previous Vali
 
 | # | Path ID | Chain (Exposure IDs) | Description | Combined Impact | Status |
 |---|---------|---------------------|-------------|-----------------|--------|
-| 1 | AP-001 | EXP-003 → EXP-005 → EXP-004 | FTP → cred file → admin login | critical | confirmed |
+| 1 | AP-001 | EXP-003 → EXP-005 → EXP-004 | leaked storage-bucket key → internal API token reuse → internal service access | critical | confirmed |
 
 #### Validation Testing Tree (Final State)
 
 <complete VTT in tree format with final task statuses>
 
-#### Observation–Hypothesis Ledger (Updated)
+#### Observation–Hypothesis Ledger
 
-<ledger carried from Discovery, with Status/Evidence updated for every row tested this session — see ctem-state-protocol.instructions.md § Observation–Hypothesis Ledger for schema and invariants>
+<ledger carried forward with every Hyp ID preserved and Status/Evidence updated for every row addressed this session — see ctem-state-protocol.instructions.md § Observation–Hypothesis Ledger for schema and invariants; no row may remain `untested`>
 
 #### Validation Statistics
 
@@ -376,19 +381,19 @@ Present this checklist to the user before finishing. Every box must be checked.
 ## Validation Completion Checklist
 
 - [ ] Prioritization Summary and upstream data read
-- [ ] VTT initialized and presented to user (exploratory tasks seeded from Discovery's `untested` ledger rows)
+- [ ] VTT initialized and presented to user (every exploratory task cites the ledger Hyp ID it is grounded in; no task added for an unapproved or out-of-scope service)
 - [ ] All exposures validated (or marked inconclusive / user chose early-exit)
 - [ ] Newly discovered exposures registered and scored in-place (if any)
-- [ ] Every independently exploitable attack-chain step has its own Exposure ID (Step 3 chain-step registration gate satisfied — no chain step exists only as narrative prose)
+- [ ] Every independently exploitable attack-chain step has its own Exposure ID (Step 3 chain-step registration gate satisfied — no chain step exists only as narrative prose; narrative preconditions are labeled as such, not given Exposure IDs)
 - [ ] Attack path analysis completed
-- [ ] Observation–Hypothesis Ledger updated: every row tested this session has a non-`untested` Status with Evidence, and any remaining `untested` rows carry a reason
+- [ ] Every Observation–Hypothesis Ledger row is resolved: Status is `verified`, `ruled-out`, `inconclusive`, or `deferred-accepted` for every row — not just the rows that became registered exposures, and no row remains `untested`
 - [ ] Asset Profile Exposure Registry and Current Risk Summary updated (reports/assets/)
 - [ ] Validation Summary written to ctem-state.md
 ```
 
 Once all items are satisfied:
 
-1. Update `ctem-state.md`: set the Validation row in **Phase Status** to `completed` and fill the `Key Findings Summary` and `Last Updated` columns.
+1. Update `ctem-state.md`: set the Validation row in **Phase Status** to `completed` and fill the `Key Findings Summary` and `Last Updated` columns. Validation may only be marked `completed` once every ledger row is resolved per the item above — this is a completion condition independent of, and in addition to, exposure validation status.
 2. Append a Transition Log entry.
 3. **Revalidation check**: If the ratio of `inconclusive` to total validated exposures is ≥ 50%, or if there are `inconclusive` items with high/critical adjusted severity, suggest revalidation before proceeding:
    > *"There are X inconclusive exposures (including N high/critical). Consider running:*
