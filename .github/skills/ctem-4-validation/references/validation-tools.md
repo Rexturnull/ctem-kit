@@ -314,7 +314,7 @@ enum4linux -a <target>
 
 ## 8. FTP — Interactive Validation
 
-FTP services on vulnerable hosts (e.g., Metasploitable 2) often allow anonymous access, writable directories, or backdoor triggers. This section covers manual FTP validation beyond what hydra/nmap detects.
+FTP services configured for easy access (anonymous login enabled, writable directories, or a vendor-supplied backdoor trigger in a vulnerable build) are common findings across real-world and lab targets alike. This section covers manual FTP validation beyond what hydra/nmap detects.
 
 ### Anonymous Login & Directory Access
 
@@ -515,17 +515,18 @@ smbmap -H <target> | grep -i "WRITE\|READ, WRITE"
 
 ## 11. Evidence Documentation Standard
 
-Every validation attempt MUST record the following evidence for traceability (supports RQ1 field-write verification and Chapter 4 data collection).
+Every validation attempt MUST record the following evidence for traceability (supports RQ1 field-write verification and Chapter 4 data collection), and must register an Evidence Index row (`EV-NNN`) per ctem-state-protocol.instructions.md so any Ledger or Exposure Registry row can cite it by ID.
 
 ### Required Fields Per Validation Attempt
 
 | Field | Description | Example |
 |-------|------------|--------|
+| **Evidence ID** | The `EV-NNN` row this attempt is recorded under in the state file's Evidence Index | `EV-007` |
 | **Timestamp** | ISO 8601 date/time of execution | `2026-05-17T14:30:00+08:00` |
 | **Exposure ID** | The exposure being validated | `EXP-003` |
-| **Command** | Exact command executed | `hydra -l anonymous -p anonymous ftp://192.168.56.101` |
+| **Command** | Exact command executed | `hydra -l anonymous -p anonymous ftp://10.10.10.21` |
 | **Tool Version** | Tool name and version | `hydra 9.5` |
-| **Key Output** | Critical lines from output (truncate verbose output) | `[21][ftp] host: 192.168.56.101 login: anonymous password: anonymous` |
+| **Key Output** | Critical lines from output (truncate verbose output) | `[21][ftp] host: 10.10.10.21 login: anonymous password: anonymous` |
 | **Judgment** | confirmed / false-positive / inconclusive | `confirmed` |
 | **Rationale** | One-sentence explanation of judgment basis | `Anonymous FTP login succeeded, directory listing returned 15 files` |
 
@@ -534,12 +535,12 @@ Every validation attempt MUST record the following evidence for traceability (su
 When presenting validation results to the user or writing to VTT:
 
 ```markdown
-#### EXP-003: FTP Anonymous Login
+#### EXP-003: FTP Anonymous Login (EV-007)
 - **Time**: 2026-05-17T14:30:00+08:00
-- **Command**: `hydra -l anonymous -p anonymous ftp://192.168.56.101`
+- **Command**: `hydra -l anonymous -p anonymous ftp://10.10.10.21`
 - **Key Output**:
   ```
-  [21][ftp] host: 192.168.56.101   login: anonymous   password: anonymous
+  [21][ftp] host: 10.10.10.21   login: anonymous   password: anonymous
   1 of 1 target successfully completed, 1 valid password found
   ```
 - **Judgment**: confirmed
