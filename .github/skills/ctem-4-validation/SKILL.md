@@ -395,8 +395,8 @@ Once all items are satisfied:
 
 1. Update `ctem-state.md`: set the Validation row in **Phase Status** to `completed` and fill the `Key Findings Summary` and `Last Updated` columns. Validation may only be marked `completed` once every ledger row is resolved per the item above — this is a completion condition independent of, and in addition to, exposure validation status.
 2. Append a Transition Log entry.
-3. **Revalidation check**: If the ratio of `inconclusive` to total validated exposures is ≥ 50%, or if there are `inconclusive` items with high/critical adjusted severity, suggest revalidation before proceeding:
-   > *"There are X inconclusive exposures (including N high/critical). Consider running:*
+3. **Revalidation check**: this check considers both registered exposures and ledger rows, not exposures alone. If the ratio of `inconclusive` to total validated exposures is ≥ 50%, or if there are `inconclusive` exposures with high/critical adjusted severity, or if any Observation–Hypothesis Ledger row is `inconclusive` for a service tied to a high/critical exposure, suggest revalidation before proceeding:
+   > *"There are X inconclusive exposures and Y inconclusive ledger hypotheses (including N high/critical). Consider running:*
    > `/ctem-flow Run Validation again`
    > *to retry with adjusted approaches, or proceed to Mobilization if acceptable."*
 4. If revalidation is not needed (or user declines), inform the user that Validation is complete and they can proceed to Phase 5.
