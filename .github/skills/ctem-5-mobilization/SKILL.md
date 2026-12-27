@@ -63,6 +63,7 @@ Before starting the Mobilization workflow:
    - Exposure Registry (full exposure records with Current Status)
    - Remediation History (check for prior unfinished actions)
    - Current Risk Summary (to be updated after mobilization)
+10. Read the authoritative top-level `## Observation–Hypothesis Ledger` section of `ctem-state.md` (see Ledger Snapshot Authority in ctem-state-protocol.instructions.md) — never an earlier phase's embedded Summary snapshot. This is for context on every exposure being remediated (e.g. which observation grounded it) and is the write target if Step 5's in-session verification surfaces a new observation.
 
 ### First-Session Detection
 
@@ -318,7 +319,18 @@ REPEAT (user-triggered):
        Exposure Status = confirmed → mitigated
      - Fix unsuccessful → Action remains planned,
        suggest alternative approach or root cause investigation
-       
+     - Verification command surfaces a genuinely new observation not covered by any
+       existing Ledger row (e.g. the fix attempt reveals an additional misconfiguration
+       on the same service) → append a new row to the authoritative top-level
+       `## Observation–Hypothesis Ledger` section with a new sequential Hyp ID, the
+       matching Service Key, the observation actually seen, a hypothesis derived from
+       it, and a Source Ref (`evidence:EV-NNN` or `scan:<label>#L<n>`) per
+       ctem-state-protocol.instructions.md. Mobilization is never required to resolve
+       this new row itself — leave it `untested` (or `deferred-accepted` if the user
+       declines to pursue it now) for a future Validation pass; Mobilization's own
+       completion never depends on ledger resolution (see Phase-Specific Completion
+       Conditions in the protocol).
+
   5. If status changed → update Asset Profile immediately.
 
 UNTIL:
@@ -419,6 +431,11 @@ Write under `## Phase Summaries` as `### Mobilization Summary`. If a previous Mo
 |---|-----------|-------------|---------------------|--------|------------|
 | 1 | ACT-002 | EXP-003 | FTP anonymous login attempt → rejected | resolved | mitigated |
 
+#### Observation–Hypothesis Ledger
+
+<!-- Read-only snapshot copied from the authoritative top-level ledger section at the moment Mobilization completes — see Ledger Snapshot Authority in ctem-state-protocol.instructions.md. Only present if Step 5 appended any new row(s) this phase; otherwise state "No new Ledger rows added during Mobilization." -->
+
+
 #### Mobilization Statistics
 
 | Metric | Value |
@@ -468,6 +485,7 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] Risk acceptances processed with structured justification (if any)
 - [ ] Action assignment and timeline completed (Owner + Deadline for all actions)
 - [ ] In-session quick-fix verifications completed (if any were triggered)
+- [ ] Any new observation surfaced during verification is appended to the authoritative top-level Observation–Hypothesis Ledger with a new Hyp ID (not fabricated into an existing row, and not silently dropped)
 - [ ] Asset Profile Remediation History and Current Status updated (reports/assets/)
 - [ ] Current Risk Summary recalculated (reports/assets/)
 - [ ] Mobilization Summary written to ctem-state.md
