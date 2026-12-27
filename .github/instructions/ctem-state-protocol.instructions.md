@@ -47,6 +47,56 @@ Each phase skill defines its own summary format. The summary must be concise, st
 
 When a phase is re-run due to backtracking, its summary section must be **replaced** (not appended) with the updated results.
 
+## Field Completion Policy (N/A Rule)
+
+Every field in every Phase Summary table and every Exposure Registry column must contain either a concrete value or an explicit `N/A (<reason>)`. A blank cell, an empty string, or a bare `—` with no reason is never acceptable.
+
+- Use `N/A (<reason>)` when a field genuinely does not apply to this record — e.g. `CVE: N/A (misconfiguration finding, no CVE assigned)`.
+- Do not use `N/A` to avoid doing required work. If a value is missing only because it has not been collected yet, the phase is not complete — go collect it or stop and report what is missing (see Failure Protection in `ctem-flow.prompt.md` / `ctem-flow.agent.md`).
+- When auditing completeness (e.g. computing a state-completeness metric), a field written as `N/A (<reason>)` counts as filled; a blank, empty, or bare `—` cell counts as missing.
+
+## Observation–Hypothesis Ledger
+
+Vulnerability discovery must work the way a real attacker works: start from what was actually **observed** on the target, derive **hypotheses** about what that observation could mean, then drive each hypothesis to a resolved **status** through testing. This ledger is the structured, machine-checkable record of that reasoning chain. It is seeded in Discovery and updated in Validation (and, for in-session fix checks, Mobilization) — it is not a fixed per-service checklist, and it must never be pre-populated from a static list of "what to check for service X." Every row must trace back to a concrete observation from this session's scan output or testing.
+
+Where useful, frame the hypothesis using a recognized reference vocabulary (MITRE ATT&CK technique IDs, e.g. `T1078` Valid Accounts, `T1190` Exploit Public-Facing Application; or PTES phases, e.g. Intelligence Gathering, Vulnerability Analysis) so the reasoning is auditable against an external standard rather than invented ad hoc. This is optional annotation, not a requirement to classify every hypothesis.
+
+### Ledger Schema
+
+Write the ledger as a table named `#### Observation–Hypothesis Ledger`, nested under the phase's Summary section (Discovery Summary when first created; Validation Summary carries the updated statuses forward).
+
+| Column | Required | Description |
+|--------|----------|-------------|
+| # | yes | Row index |
+| Service | yes | Affected service/port this observation concerns (must match an entry in Discovery's Open Services Detected table) |
+| Observation | yes | The concrete, specific thing that was actually seen — a banner string, an auth prompt, a response header, a config file path, an error message, etc. Never a generic restatement of the service name. |
+| Hypothesis | yes | What this observation suggests might be exploitable, phrased as a testable claim (e.g. "the custom handshake may accept a hardcoded credential"), optionally tagged with an ATT&CK technique ID or PTES phase |
+| Status | yes | One of: `untested`, `verified`, `ruled-out` |
+| Evidence / Reason | required when Status ≠ `untested` | For `verified`: the evidence that confirmed it (command, output reference, or Exposure ID it was promoted to). For `ruled-out`: why it does not hold. For `untested`: may state why testing has not happened yet (e.g. "deferred to Validation") |
+
+### Machine-Checkable Invariants
+
+A hook or reviewer can check the ledger mechanically against these two rules:
+
+1. **Coverage**: every row in the Discovery Summary's `Open Services Detected` table that is `In-Scope = Yes` or `User-added` has **at least one** corresponding Ledger row. A service with zero rows is a coverage gap and must be listed explicitly under a `Scan Coverage Gaps` note before the phase can be marked `completed`, unless the user explicitly accepts the gap (record the one-sentence reason).
+2. **Resolution**: every Ledger row has a non-empty Status from the fixed enum, and every row whose Status is `verified` or `ruled-out` has a non-empty Evidence/Reason value (see N/A Rule above — `untested` rows may also carry a reason, but it is not required).
+
+### Lifecycle
+
+- **Discovery** creates the ledger: for each in-scope service actually observed in scan output, record what was seen and derive one or more hypotheses from it. Newly derived hypotheses start at `untested` unless the scan output itself already contains enough evidence to mark one `verified` or `ruled-out` on the spot.
+- **Validation** consumes `untested` rows as candidate exploratory tasks in the VTT (in addition to the prioritized exposure list), tests them, and updates Status + Evidence/Reason. A hypothesis that resolves to something independently exploitable is promoted to its own Exposure ID via in-place registration — the ledger row then records that Exposure ID as its evidence.
+- **Mobilization** may add rows only when an in-session quick-fix check surfaces a new observation; it otherwise only reads the ledger for context.
+- On backtrack, the ledger section is **replaced**, not appended, like other phase summaries.
+
+### Worked Examples (generic — do not copy as a checklist)
+
+These use an invented service name and must not be read as "the things to check for this service type." They illustrate the *reasoning pattern* (observation → hypothesis → status), which must be re-derived from whatever is actually observed on any given target.
+
+| # | Service | Observation | Hypothesis | Status | Evidence / Reason |
+|---|---------|-------------|------------|--------|--------------------|
+| 1 | TCP/7777 — "AcmeFlow Sync Agent" (invented example service) | Banner returned on connect: `AcmeFlow-Agent/2.1 ready, auth required` with a non-standard challenge-response handshake not matching any documented protocol | Custom/undocumented auth handshakes are a common place for hardcoded or default credentials to survive (T1078 — Valid Accounts; PTES Vulnerability Analysis) | `untested` | Not yet attempted this session — queued for Validation |
+| 2 | TCP/7777 — "AcmeFlow Sync Agent" (invented example service) | Unauthenticated `GET /status` on the same service returned internal hostnames and an internal build identifier | Debug/status endpoint left reachable without auth may indicate a broader misconfiguration pattern on this service, and aids further reconnaissance (PTES Intelligence Gathering) | `verified` | Confirmed via direct request in Validation; output showed the same internal hostnames with no auth header sent — promoted to EXP-00X (information-disclosure) |
+
 ## State File Format
 
 `ctem-state.md` follows this exact structure (see the template in `ctem-state.md`).
