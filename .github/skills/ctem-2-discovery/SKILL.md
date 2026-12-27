@@ -370,7 +370,7 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] All exposures classified with type and raw severity
 - [ ] Exposure Registry updated in asset file (reports/assets/)
 - [ ] Unexpected services handled (included, excluded, or backtracked)
-- [ ] Observation–Hypothesis Ledger covers every in-scope/user-added service, each with a stable Hyp ID, Service Key, and real Source Ref, no blank Status, and no row missing its required Evidence/Reason (observation-backed coverage, accepted-gap coverage, no-filler-credit, and resolution invariants satisfied — see ctem-state-protocol.instructions.md)
+- [ ] Observation–Hypothesis Ledger covers every in-scope/user-added service (and every Scoping In-Scope Service), each with a stable Hyp ID, Service Key, and real, resolvable Source Ref — or an explicit `deferred-accepted` gap row with a Consent & Acceptance Log citation (observation-backed coverage, accepted-gap coverage, and no-filler-credit invariants satisfied — see ctem-state-protocol.instructions.md). This is Discovery's **coverage** gate only: rows left `untested` with a blank Evidence/Reason are the normal, expected handoff state and do not block completion — Discovery is never required to resolve what it starts.
 - [ ] Discovery Summary written to ctem-state.md
 ```
 
