@@ -75,45 +75,75 @@ Every field in every Phase Summary table and every Exposure Registry column must
 
 ## Observation–Hypothesis Ledger
 
-Vulnerability discovery must work the way a real attacker works: start from what was actually **observed** on the target, derive **hypotheses** about what that observation could mean, then drive each hypothesis to a resolved **status** through testing. This ledger is the structured, machine-checkable record of that reasoning chain. It is seeded in Discovery and updated in Validation (and, for in-session fix checks, Mobilization) — it is not a fixed per-service checklist, and it must never be pre-populated from a static list of "what to check for service X." Every row must trace back to a concrete observation from this session's scan output or testing.
+Vulnerability discovery must work the way a real attacker works: start from what was actually **observed** on the target, derive **hypotheses** about what that observation could mean, then drive each hypothesis to a resolved **status** through testing. This ledger is the **single source of exploratory tasks** for every phase that performs testing (Discovery, Validation, and in-session Mobilization fix-checks). It is not a fixed per-service checklist, it must never be pre-populated from a static list of "what to check for service X," and no phase may generate an exploratory task that does not trace back to a row in this ledger. Every row must trace back to a concrete observation from this session's scan output, manual testing, or user-supplied evidence.
 
 Where useful, frame the hypothesis using a recognized reference vocabulary (MITRE ATT&CK technique IDs, e.g. `T1078` Valid Accounts, `T1190` Exploit Public-Facing Application; or PTES phases, e.g. Intelligence Gathering, Vulnerability Analysis) so the reasoning is auditable against an external standard rather than invented ad hoc. This is optional annotation, not a requirement to classify every hypothesis.
 
+This section is the authoritative, hook-parseable format specification. Every skill or agent file that writes or reads the ledger (`ctem-2-discovery`, `ctem-4-validation`, `ctem-5-mobilization`, `vtt-protocol.md`, `validation-modules.md`) must match this spec exactly — column names, heading text, and enum literals are not to be paraphrased.
+
+### Fixed Heading
+
+The ledger is always written under exactly this heading, in every phase, with no suffix (no `(Updated)`, no phase name appended):
+
+```
+#### Observation–Hypothesis Ledger
+```
+
 ### Ledger Schema
 
-Write the ledger as a table named `#### Observation–Hypothesis Ledger`, nested under the phase's Summary section (Discovery Summary when first created; Validation Summary carries the updated statuses forward).
-
 | Column | Required | Description |
-|--------|----------|-------------|
-| # | yes | Row index |
-| Service | yes | Affected service/port this observation concerns (must match an entry in Discovery's Open Services Detected table) |
+|--------|----------|--------------|
+| Hyp ID | yes | Stable identifier in the form `H-NNN` (zero-padded, session-unique, e.g. `H-001`). Assigned once, on first appearance, and never reused or renumbered. |
+| Service Key | yes | Canonical key `<host>:<port>/<proto>` (e.g. `10.10.10.5:22/tcp`) identifying exactly one row in Discovery's `Open Services Detected` table. A hypothesis not tied to a specific service uses the literal `host-level` instead of a port. |
 | Observation | yes | The concrete, specific thing that was actually seen — a banner string, an auth prompt, a response header, a config file path, an error message, etc. Never a generic restatement of the service name. |
-| Hypothesis | yes | What this observation suggests might be exploitable, phrased as a testable claim (e.g. "the custom handshake may accept a hardcoded credential"), optionally tagged with an ATT&CK technique ID or PTES phase |
-| Status | yes | One of: `untested`, `verified`, `ruled-out` |
-| Evidence / Reason | required when Status ≠ `untested` | For `verified`: the evidence that confirmed it (command, output reference, or Exposure ID it was promoted to). For `ruled-out`: why it does not hold. For `untested`: may state why testing has not happened yet (e.g. "deferred to Validation") |
+| Hypothesis | yes | What this observation suggests might be exploitable, phrased as a testable claim, optionally tagged with an ATT&CK technique ID or PTES phase |
+| Status | yes | One of the fixed enum values below — no other value is valid |
+| Evidence / Reason | required when Status ≠ `untested` | See per-status requirements below |
+| Source Ref | yes | A pointer a hook can regex-validate structurally: either (a) `<file-or-paste-label>#<line-or-marker>` pointing at the raw scan/testing output this observation came from, (b) `evidence:<Evidence ID>` referencing an Evidence Documentation Standard entry in Validation, or (c) the literal string `gap-accepted` — permitted **only** when Status is `deferred-accepted` |
+| Carried From | no (yes if superseding) | Empty for a hypothesis's first appearance. When a later phase splits or supersedes an earlier hypothesis instead of resolving it in place, the new row's Hyp ID is new/sequential and this column holds the original Hyp ID. The original row is never deleted — it is marked resolved (e.g. `ruled-out`, reason: "split into H-00X") and still carried forward. |
+
+### Status Enum (fixed, exactly five values)
+
+| Value | Meaning | Evidence / Reason requirement |
+|-------|---------|-------------------------------|
+| `untested` | Hypothesis recorded, no testing attempted yet | Reason optional (e.g. "queued for Validation") |
+| `verified` | Testing confirmed the hypothesis holds | Required: the evidence that confirmed it, including the Exposure ID it was promoted to if independently exploitable |
+| `ruled-out` | Testing confirmed the hypothesis does not hold | Required: why it does not hold, with reference to the test performed |
+| `inconclusive` | Testing was attempted but produced no definitive result (e.g. the user declined the specific attack-class command, or the test was ambiguous) | Required: what was attempted and why it did not resolve the hypothesis |
+| `deferred-accepted` | The gap in coverage (untested hypothesis, or unobserved in-scope service) is knowingly left unresolved with the user's explicit sign-off | Required: a literal-prefixed entry `ACCEPTED (user, <timestamp>): <reason>` |
+
+`untested` is a valid **interim** state only. No phase may be marked `completed` while any row remains `untested` — every row must end the phase as `verified`, `ruled-out`, `inconclusive`, or `deferred-accepted`. A row stating only "insufficient data" or similar filler with no further action is never acceptable in any status; if nothing further can be done this session, it must be converted to `deferred-accepted` with a recorded user acceptance, not left as a bare `untested` placeholder.
 
 ### Machine-Checkable Invariants
 
-A hook or reviewer can check the ledger mechanically against these two rules:
+A hook or reviewer can check the ledger mechanically against these rules:
 
-1. **Coverage**: every row in the Discovery Summary's `Open Services Detected` table that is `In-Scope = Yes` or `User-added` has **at least one** corresponding Ledger row. A service with zero rows is a coverage gap and must be listed explicitly under a `Scan Coverage Gaps` note before the phase can be marked `completed`, unless the user explicitly accepts the gap (record the one-sentence reason).
-2. **Resolution**: every Ledger row has a non-empty Status from the fixed enum, and every row whose Status is `verified` or `ruled-out` has a non-empty Evidence/Reason value (see N/A Rule above — `untested` rows may also carry a reason, but it is not required).
+1. **Observation coverage**: every row in Discovery's `Open Services Detected` table with `In-Scope = Yes` or `User-added` has at least one Ledger row whose Service Key matches it and whose Source Ref is a real file/evidence pointer (not `gap-accepted`). This is **observation-backed coverage**.
+2. **Accepted-gap coverage**: a service with zero observation-backed rows may instead have exactly one row with Status `deferred-accepted` and Source Ref `gap-accepted`, carrying the recorded user acceptance. This is **accepted-gap coverage**, counted separately from observation-backed coverage in any coverage metric — the two must never be summed into one number without reporting both parts.
+3. **No filler credit**: a row whose Observation field is a non-observation placeholder (e.g. "insufficient data", "not checked", "n/a") and whose Status is `untested` counts toward **neither** coverage category. Such a row is incomplete and must be resolved (converted to `deferred-accepted` with sign-off, or actually investigated) before the phase can complete.
+4. **Resolution**: every Ledger row has a Status from the fixed five-value enum above (no other string is valid), and every row whose Status is not `untested` has a non-empty Evidence/Reason satisfying that status's requirement.
+5. **ID stability across phases**: every Hyp ID present in an earlier phase's ledger table must still be present, under the same ID, in every later phase's ledger table for the same session (Status/Evidence/Reason may be updated in place). A row is never deleted or silently replaced; superseding a hypothesis uses the `Carried From` mechanism, which still leaves the original ID present and resolved.
+6. **Out-of-scope exclusion**: a row whose Service Key corresponds to a Discovery service marked `No` (out of scope) or `Unexpected` (not yet user-approved) must not be used to generate an exploratory task in Validation unless the user has explicitly approved that service in-scope first (see Discovery's Unexpected-service workflow).
 
 ### Lifecycle
 
-- **Discovery** creates the ledger: for each in-scope service actually observed in scan output, record what was seen and derive one or more hypotheses from it. Newly derived hypotheses start at `untested` unless the scan output itself already contains enough evidence to mark one `verified` or `ruled-out` on the spot.
-- **Validation** consumes `untested` rows as candidate exploratory tasks in the VTT (in addition to the prioritized exposure list), tests them, and updates Status + Evidence/Reason. A hypothesis that resolves to something independently exploitable is promoted to its own Exposure ID via in-place registration — the ledger row then records that Exposure ID as its evidence.
+- **Discovery** creates the ledger: for each in-scope (or user-added) service actually observed in scan output, record what was seen and derive one or more hypotheses from it, assigning new `H-NNN` IDs. Newly derived hypotheses start at `untested` unless the scan output itself already contains enough evidence to mark one `verified` or `ruled-out` on the spot. Services with no observation are resolved as `deferred-accepted` gaps, not left as filler rows.
+- **Validation** is the sole consumer of exploratory tasks: every exploratory VTT task must cite the Hyp ID that grounds it. `untested` and `inconclusive` rows are retested; each row is driven to `verified`, `ruled-out`, `inconclusive`, or `deferred-accepted` before the phase can complete. A hypothesis that resolves to something independently exploitable is promoted to its own Exposure ID via in-place registration — the ledger row then records that Exposure ID as its Evidence.
 - **Mobilization** may add rows only when an in-session quick-fix check surfaces a new observation; it otherwise only reads the ledger for context.
-- On backtrack, the ledger section is **replaced**, not appended, like other phase summaries.
+- On backtrack, the ledger section is **replaced** in content (statuses/evidence updated), never emptied — the ID-stability invariant still applies across the backtrack.
 
 ### Worked Examples (generic — do not copy as a checklist)
 
 These use an invented service name and must not be read as "the things to check for this service type." They illustrate the *reasoning pattern* (observation → hypothesis → status), which must be re-derived from whatever is actually observed on any given target.
 
-| # | Service | Observation | Hypothesis | Status | Evidence / Reason |
-|---|---------|-------------|------------|--------|--------------------|
-| 1 | TCP/7777 — "AcmeFlow Sync Agent" (invented example service) | Banner returned on connect: `AcmeFlow-Agent/2.1 ready, auth required` with a non-standard challenge-response handshake not matching any documented protocol | Custom/undocumented auth handshakes are a common place for hardcoded or default credentials to survive (T1078 — Valid Accounts; PTES Vulnerability Analysis) | `untested` | Not yet attempted this session — queued for Validation |
-| 2 | TCP/7777 — "AcmeFlow Sync Agent" (invented example service) | Unauthenticated `GET /status` on the same service returned internal hostnames and an internal build identifier | Debug/status endpoint left reachable without auth may indicate a broader misconfiguration pattern on this service, and aids further reconnaissance (PTES Intelligence Gathering) | `verified` | Confirmed via direct request in Validation; output showed the same internal hostnames with no auth header sent — promoted to EXP-00X (information-disclosure) |
+#### Observation–Hypothesis Ledger
+
+| Hyp ID | Service Key | Observation | Hypothesis | Status | Evidence / Reason | Source Ref | Carried From |
+|--------|-------------|-------------|------------|--------|--------------------|-------------|---------------|
+| H-001 | 10.10.10.5:7777/tcp | Banner returned on connect: `AcmeFlow-Agent/2.1 ready, auth required`, a non-standard challenge-response handshake not matching any documented protocol (invented example service) | Custom/undocumented auth handshakes are a common place for hardcoded or default credentials to survive (T1078 — Valid Accounts; PTES Vulnerability Analysis) | `verified` | Attempted the vendor default handshake sequence; service accepted it without a real secret and returned an authenticated session token — promoted to EXP-004 | evidence:EV-002 | |
+| H-002 | 10.10.10.5:7777/tcp | Unauthenticated `GET /status` on the same service returned internal hostnames and an internal build identifier | Debug/status endpoint left reachable without auth may indicate a broader misconfiguration pattern on this service, and aids further reconnaissance (PTES Intelligence Gathering) | `verified` | Confirmed via direct request in Validation; output showed the same internal hostnames with no auth header sent — promoted to EXP-005 (information-disclosure) | evidence:EV-003 | |
+| H-003 | 10.10.10.5:7777/tcp | Service also advertises an undocumented secondary port in its banner, but it was filtered by the perimeter firewall during this session's scan window | Hypothesis cannot be tested this session because the port is unreachable from the current vantage point | `inconclusive` | Attempted a direct connection to the advertised secondary port; connection timed out — inconclusive whether the port is closed or just filtered from this vantage point | discovery-scan-output.txt#L47 | |
+| H-004 | 10.10.10.5:8081/tcp | No scan coverage was obtained for this in-scope service this session due to a time-boxed engagement window | Unknown — no observation available to hypothesize from | `deferred-accepted` | ACCEPTED (user, 2025-01-01T00:00): engagement window closed before this service could be scanned; acceptable residual risk for this session | gap-accepted | |
 
 ## State File Format
 
