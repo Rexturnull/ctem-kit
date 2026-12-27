@@ -21,7 +21,9 @@ from .common import state_file_path
 BLOCKERS = []
 
 
-def register(blocker):
+def register(blocker, standalone=False):
+    """standalone=True: the blocker reads its own files and also runs when ctem-state.md is missing."""
+    blocker.standalone = standalone
     BLOCKERS.append(blocker)
     return blocker
 
@@ -36,6 +38,8 @@ def max_blocks():
 def find_blockers(text, payload):
     found = []
     for b in BLOCKERS:
+        if text is None and not getattr(b, "standalone", False):
+            continue
         try:
             found.extend(b(text, payload) or [])
         except Exception as e:  # noqa: BLE001
@@ -56,7 +60,7 @@ def check_on_stop(payload):
     try:
         text = state_file_path().read_text(encoding="utf-8")
     except OSError:
-        return None
+        text = None  # blockers that do not need ctem-state.md (marked standalone) still run
     blockers = find_blockers(text, payload)
     active = bool(payload.get("stop_hook_active") or payload.get("stopHookActive"))
     if not blockers:

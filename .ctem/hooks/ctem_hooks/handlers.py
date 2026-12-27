@@ -3,7 +3,7 @@ import os
 import re
 import time
 
-from . import grants, policy, registration_gate, state_validation, telemetry
+from . import grants, ledger_checks, policy, registration_gate, state_validation, telemetry
 from .common import current_phase
 
 EXIT_RE = re.compile(r"exited? with exit code (\d+)|completed with exit code (\d+)")
@@ -50,6 +50,8 @@ def post(p, t0):
         telemetry.log("grant_recorded", grantKey=gk, **ids)
     touched = bool(policy.touches_state_file(p))
     feedback = state_validation.validate_after_write(p, touched) if touched else None
+    ledger_feedback = ledger_checks.validate_if_changed()
+    feedback = "\n\n".join(x for x in (feedback, ledger_feedback) if x) or None
     return ({"additionalContext": feedback} if feedback else None), 0
 
 
