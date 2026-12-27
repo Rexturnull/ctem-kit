@@ -17,7 +17,7 @@ def _real(p):
 def resolve(path, cwd):
     p = os.path.expanduser(path)
     if not os.path.isabs(p):
-        p = os.path.join(cwd, p)
+        p = os.path.join(os.path.abspath(cwd), p)
     return _real(os.path.normpath(p))
 
 
