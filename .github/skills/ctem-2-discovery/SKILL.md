@@ -95,10 +95,14 @@ Read the Scoping Summary to build a tailored scan plan:
 5. **Web role**: if the host's Role/Service involves web serving, recommend Nuclei web-specific templates.
 6. **Output format guidance**: suggest output flags that produce parseable results (e.g., `nmap -oN`, `nuclei -jsonl`).
 
-Output the commands verbatim (with the target IP and port list filled in from Scoping Summary). These are scan-class commands — read [ctem-tool-execution-protocol.instructions.md](../../instructions/ctem-tool-execution-protocol.instructions.md) and offer batch consent to run them directly, auto-parsing the results; if the user prefers, they may instead run them manually and paste back results or a file path. **In VS Code (no direct CLI execution available to the agent), autonomous execution is not available at all — the user always executes these commands manually** and pastes back the output or a file path; only the Copilot CLI agent can offer the consent-based direct-execution path described above. Tell the user:
-> *"I can run these scans directly and parse the results automatically, or you can run them yourself and share the output — paste it or provide the file path. You can approve all of them, approve only some, or run them yourself. If you have results from other tools, share those too and I'll process them as manual findings."*
+Output the commands verbatim (with the target IP and port list filled in from Scoping Summary). These are scan-class commands — read [ctem-tool-execution-protocol.instructions.md](../../instructions/ctem-tool-execution-protocol.instructions.md) for the four-part disclosure and batch-consent process. The wording offered to the user depends on the entry point, and the agent MUST NOT present both options where only one is actually available:
 
-**WAIT** for either consent-to-execute or pasted results before proceeding to Step 1.
+- **Copilot CLI** (direct execution available): offer batch consent to run the commands directly and auto-parse the results, while still allowing the user to decline and run them manually instead. Tell the user:
+  > *"I can run these scans directly and parse the results automatically, or you can run them yourself and share the output — paste it or provide the file path. You can approve all of them, approve only some, or run them yourself. If you have results from other tools, share those too and I'll process them as manual findings."*
+- **VS Code** (no direct CLI execution available to the agent): autonomous execution is not available at all. Tell the user:
+  > *"Please run these commands yourself and share the output — paste it or provide the file path. If you have results from other tools, share those too and I'll process them as manual findings."*
+
+**WAIT** for either consent-to-execute (CLI only) or pasted results before proceeding to Step 1.
 
 The user may:
 - Run all recommended scans → proceed normally
@@ -206,24 +210,26 @@ When the user describes a finding in natural language:
 
 ### Step 2.5 — Observation–Hypothesis Ledger
 
-**You MUST read the "Observation–Hypothesis Ledger" section of [ctem-state-protocol.instructions.md](../../instructions/ctem-state-protocol.instructions.md) before starting this step.** It defines the required schema (Hyp ID, Service Key, Observation, Hypothesis, Status, Evidence/Reason, Source Ref, Carried From), the fixed five-value Status enum, and the machine-checkable invariants (observation-backed coverage, accepted-gap coverage, no filler credit, resolution, ID stability).
+**You MUST read the "Observation–Hypothesis Ledger" section of [ctem-state-protocol.instructions.md](../../instructions/ctem-state-protocol.instructions.md) before starting this step.** It defines the required schema (Hyp ID, Service Key, Observation, Hypothesis, Status, Evidence/Reason, Source Ref, Carried From), the fixed seven-value Status enum, the exact Source Ref grammar (`evidence:EV-NNN`, `scan:<label>#L<n>`, `gap-accepted`), the Evidence Index / Session Evidence Files / Consent & Acceptance Log registries those Source Refs resolve against, and the machine-checkable invariants (observation-backed coverage cross-checked against Scoping's In-Scope Services list, accepted-gap coverage, no filler credit, resolution, ID stability, row immutability).
+
+**The ledger you write here is the single authoritative one** — write directly to the top-level `## Observation–Hypothesis Ledger` section of `ctem-state.md` (see Ledger Snapshot Authority in the protocol), not only into the Discovery Summary. The `#### Observation–Hypothesis Ledger` table shown under the Discovery Summary (Step 3e) is a read-only snapshot copied from that authoritative section at the moment Discovery completes.
 
 Work the way a real attacker works, not the way a fixed checklist works: for **every** in-scope or user-added service in the Open Services Detected table (Step 1), re-read what the scan output actually showed for that service — the banner, the version string, any auth prompt, any response headers, any exposed config/path, any unusual or undocumented behavior — and reason forward from those specific observations, not from the service's category in the abstract.
 
 **For each service:**
-1. Compute its **Service Key**: `<Target Host>:<Port>/<Protocol>` from the Scoping Summary's Target Host and this service's Discovery row.
+1. Compute its **Service Key**: `<Target Host>:<Port>/<Protocol>` from the Scoping Summary's Target Host and this service's Discovery row, canonicalized to the exact lowercase form the protocol's Ledger Serialization Grammar requires (host, protocol, and any IPv6 address lowercased and bracketed) — independent of how the Protocol column is displayed in the human-readable Open Services Detected table below.
 2. Identify every distinct observation in the scan output that could be security-relevant (not just "it's running" — the actual detail: e.g. a specific banner string, a non-standard response, a reachable endpoint, an auth mechanism's behavior).
 3. For each observation, derive one or more hypotheses about what it might mean if an attacker pursued it, and assign each a new sequential **Hyp ID** (`H-001`, `H-002`, ...). A hypothesis must be a testable claim, not a restatement of the observation. Optionally tag it with a MITRE ATT&CK technique ID or PTES phase if one clearly fits — do not force a tag that doesn't fit.
-4. Record the **Source Ref** for each row: a pointer back to the actual scan output (`<file-or-paste-label>#<line-or-marker>`) — never a vague or absent reference.
+4. Record the **Source Ref** for each row — never a vague or absent reference: if the scan output was saved to a file or already has an Evidence Index entry, add or reuse an `## Evidence Index` row and cite it as `evidence:EV-NNN`; if it was pasted text, register it under `## Session Evidence Files` with a short label and cite the specific line(s) as `scan:<label>#L<n>`.
 5. Set an initial Status from the fixed enum:
    - `verified` or `ruled-out` only if the scan output itself already contains enough evidence to resolve it (rare at this stage — most hypotheses require active testing, which is Validation's job).
    - `untested` otherwise (the normal case, and only a valid interim state — Validation must resolve it further). State a brief reason if useful (e.g., "requires active auth attempt, deferred to Validation").
-6. Write the ledger under the one fixed heading `#### Observation–Hypothesis Ledger` (no phase suffix) under the Discovery Summary, using the schema from the protocol.
-7. **Observation-backed coverage**: every in-scope/user-added service must have at least one row with a real Source Ref (not `gap-accepted`).
-8. **No filler rows**: if a service genuinely has no distinguishing detail at all (e.g. a closed-looking service with only a port-state observation and nothing else), do not record a placeholder like "insufficient data" as `untested` — that would never resolve and does not count as coverage. Instead, either (a) record the one real observation available (even just "port open, no banner or version returned") with a genuine hypothesis however modest (e.g. "service identity unconfirmed; may be a non-standard or deliberately silent service"), or (b) if truly nothing can be said even at that level, ask the user to accept this as a gap and record a single row with Status `deferred-accepted`, Source Ref `gap-accepted`, and Evidence/Reason `ACCEPTED (user, <timestamp>): <reason, e.g. "no banner returned, no further scan-class technique available this session">`. This is **accepted-gap coverage**, tracked separately from observation-backed coverage — never summed into one number.
+6. Write each new or updated row into the authoritative top-level ledger section (see above), using the schema and literal formats from the protocol — bare status literals, no backticks.
+7. **Observation-backed coverage**: every in-scope/user-added service must have at least one row with a real, resolvable Source Ref (not `gap-accepted`). Also cross-check against Scoping Summary's `In-Scope Services` list: a service Scoping named as in-scope that never appears at all in the Open Services Detected table (not even as closed/filtered/not-probed) is itself a coverage gap and needs its own `deferred-accepted` row.
+8. **No filler rows**: if a service genuinely has no distinguishing detail at all (e.g. a closed-looking service with only a port-state observation and nothing else), do not record a placeholder like "insufficient data" — that would never resolve, is rejected by the No-Filler-Credit invariant regardless of what Status is attached to it, and does not count as coverage in any status. Instead, either (a) record the one real observation available (even just "port open, no banner or version returned") with a genuine hypothesis however modest (e.g. "service identity unconfirmed; may be a non-standard or deliberately silent service"), or (b) if truly nothing can be said even at that level, ask the user to accept this as a gap, record the acceptance as a `gap-accepted`-type row in `## Consent & Acceptance Log`, and record a single ledger row with Status `deferred-accepted`, Source Ref `gap-accepted`, and Evidence/Reason `ACCEPTED (user, <timestamp>): <reason, e.g. "no banner returned, no further scan-class technique available this session"> (event: CE-NNN)`. This is **accepted-gap coverage**, tracked separately from observation-backed coverage — never summed into one number.
 9. If, after this exercise, a service genuinely has no scan-class technique available to produce any observation (e.g. the available tools have no module for that protocol), record that under `Scan Coverage Gaps` in the Discovery Summary and ask the user whether to accept the gap (→ `deferred-accepted` row as above) or add a tool/technique before completing Discovery — this is the same escalation used for unexpected services, just triggered by a different cause.
 
-This ledger is not exhaustive on its own — Validation is the sole consumer of its `untested` and `inconclusive` rows as exploratory tasks, and may derive further hypotheses (new Hyp IDs, with `Carried From` pointing back to the originating row where relevant) as testing surfaces new observations. Discovery's job is to make sure every observed service has started that chain, not to finish it. Every Hyp ID Discovery assigns here must still be present, unchanged in identity, in Validation's and any later phase's ledger.
+This ledger is not exhaustive on its own — Validation is the sole consumer of its `untested` and `inconclusive` rows as exploratory tasks, and may derive further hypotheses (new Hyp IDs, with `Carried From` pointing back to the originating row where relevant) as testing surfaces new observations. Discovery's job is to make sure every observed service has started that chain, not to finish it. Every Hyp ID Discovery assigns here must still be present, unchanged in identity (per Row Immutability — Service Key/Observation/Hypothesis/Source Ref never change after assignment), in Validation's and any later phase's ledger. Discovery's completion gate is the **coverage condition** only (see Phase-Specific Completion Conditions in the protocol): Discovery MAY complete while every row is `untested` — that is the normal, expected handoff.
 
 ### Step 3 — Exposure Consolidation & Registration
 
@@ -295,7 +301,7 @@ Do **not** update `Current Risk Summary` — that is Prioritization's responsibi
 
 #### 3e — Write Discovery Summary
 
-Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discovery Summary`. If a previous Discovery Summary exists (from a backtrack), **replace** it entirely. Include the Observation–Hypothesis Ledger from Step 2.5 as part of this same summary — it is not a separate write target.
+Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discovery Summary`. If a previous Discovery Summary exists (from a backtrack), **replace** it entirely. Include a copy of the `#### Observation–Hypothesis Ledger` as it currently stands in the authoritative top-level section (Step 2.5) for human readability — this embedded copy is a read-only snapshot, not a separate write target; all actual ledger writes happened directly to the top-level section in Step 2.5.
 
 ---
 
@@ -315,6 +321,8 @@ Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discov
 | 1 | 22   | TCP      | SSH     | OpenSSH 8.9 | Yes |
 | 2 | 80   | TCP      | HTTP    | Apache 2.4.52 | Yes |
 | 3 | 3306 | TCP      | MySQL   | 8.0.30 | User-added |
+
+*(The Protocol column here displays in whatever case the scan tool reports, e.g. `TCP`. The ledger's Service Key is always canonicalized to lowercase, e.g. `host:22/tcp`, regardless of this table's display casing — see the Ledger Serialization Grammar in ctem-state-protocol.instructions.md.)*
 
 #### Exposures Found
 
