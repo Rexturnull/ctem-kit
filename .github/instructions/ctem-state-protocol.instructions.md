@@ -102,6 +102,51 @@ The ledger is always written under exactly this heading, in every phase, with no
 | Source Ref | yes | A pointer a hook can mechanically resolve: see the **Source Ref Grammar** below — it must be one of `evidence:<EV-ID>`, `scan:<label>#L<n>[-L<m>]`, or the literal `gap-accepted` (only when Status is `deferred-accepted`). The old free-form `<file-or-paste-label>#<line-or-marker>` placeholder is replaced by this grammar. |
 | Carried From | no (yes if superseding) | Empty for a hypothesis's first appearance — this blank is a structural absence, not a missing value, and is a permitted exception to the N/A Rule (see Ledger-Specific Blank-Field Exceptions). When a later phase needs to change what an earlier row said (not just its Status), the new row's Hyp ID is new/sequential and this column holds the original Hyp ID. The original row is never deleted — its Status becomes `superseded` and it is still carried forward. See **Row Immutability** below for exactly which edits require a new row versus an in-place update. |
 
+### Evidence Index, Session Evidence Files & Consent Log
+
+Three fixed top-level `ctem-state.md` sections back the Source Ref grammar below. They are single, running, append-only tables shared by every phase — never duplicated per-phase, never reset except at session archive (see `ctem-report-guide.instructions.md`).
+
+**`## Evidence Index`** — one row per piece of saved evidence any phase wants to cite by ID:
+
+| Column | Format |
+|--------|--------|
+| EV-ID | `EV-NNN`, zero-padded, session-unique, assigned sequentially, never reused |
+| Phase | which phase recorded this evidence |
+| Recorded By | `Hyp ID` or `Exposure ID` this evidence was originally captured for |
+| Pointer | a file path relative to the repo root, optionally with `#L<n>` or `#L<n>-L<m>`; or `paste:<label>` where `<label>` matches a `## Session Evidence Files` row |
+| Recorded At | ISO 8601 timestamp |
+
+**`## Session Evidence Files`** — only needed when evidence is pasted text rather than a saved file:
+
+| Column | Format |
+|--------|--------|
+| Label | short, unique, kebab-case identifier assigned when the paste is first received (e.g. `discovery-scan-1`) |
+| Captured At | ISO 8601 timestamp |
+| Captured In Phase | which phase received this paste |
+
+**`## Consent & Acceptance Log`** — one row per consent grant, decline, or gap acceptance, so `not-executed` and `deferred-accepted` ledger rows have something concrete to cite:
+
+| Column | Format |
+|--------|--------|
+| Event ID | `CE-NNN`, zero-padded, session-unique, never reused |
+| Type | one of `batch-consent`, `individual-consent`, `consent-declined`, `gap-accepted` |
+| Phase | which phase this event occurred in |
+| Timestamp | ISO 8601 |
+| Actor | `user` or `agent` (who made the decision) |
+| Description | one sentence: what was consented to, declined, or accepted as a gap |
+
+This log is the single mechanism referenced by `ctem-tool-execution-protocol.instructions.md`'s Execution & Evidence Logging section and by the ledger's `not-executed`/`deferred-accepted` Evidence/Reason formats — it is not a separate parallel logging system.
+
+### Source Ref Grammar
+
+A Source Ref is exactly one of the following three forms; no other string is valid:
+
+1. `evidence:EV-NNN` — MUST resolve to an existing row in `## Evidence Index` with that exact EV-ID.
+2. `scan:<label>#L<n>` or `scan:<label>#L<n>-L<m>` — `<label>` MUST resolve to an existing row in `## Session Evidence Files`, or to a file path already cited by an Evidence Index row in this session. `L<n>` (and the optional `L<m>` range end) is a 1-based line number into that artifact.
+3. `gap-accepted` — valid **only** when Status is `deferred-accepted`.
+
+A hook MUST reject any Source Ref that does not match one of these three forms, and MUST further reject forms (1) and (2) if the ID/label they reference does not exist in the corresponding registry table — this is the **reference-resolvable** check (see Mechanical vs. Semantic Checks in the Ledger Serialization Grammar below).
+
 ### Status Enum (fixed, exactly seven values)
 
 | Value | Meaning | Evidence / Reason requirement |
@@ -145,6 +190,91 @@ A hook or reviewer can check the ledger mechanically against these rules:
 4. **Resolution**: every Ledger row has a Status from the fixed seven-value enum above (no other string is valid), and every row whose Status is not `untested` has a non-empty Evidence/Reason satisfying that status's requirement (see Status Enum and Row Immutability above for the `superseded`/`not-executed`/`deferred-accepted` literal-prefix formats).
 5. **ID stability across phases**: every Hyp ID present in an earlier phase's ledger table must still be present, under the same ID, in every later phase's ledger table for the same session. Per Row Immutability above, only Status/Evidence-Reason may be updated in place for that ID — Service Key, Observation, Hypothesis, and Source Ref never change for an existing ID. A row is never deleted or silently replaced; changing what a row says requires a new ID plus `Carried From`, with the original marked `superseded`.
 6. **Out-of-scope exclusion**: a row whose Service Key corresponds to a Discovery service marked `No` (out of scope) or `Unexpected` (not yet user-approved) must not be used to generate an exploratory task in Validation unless the user has explicitly approved that service in-scope first (see Discovery's Unexpected-service workflow).
+
+### Ledger-Specific Blank-Field Exceptions (carve-out from the Field Completion Policy)
+
+The Field Completion Policy (N/A Rule) above requires a concrete value or `N/A (<reason>)` in every field. Exactly two ledger cells are exempt, because for them a blank is a structural fact rather than a missing value, and writing `N/A (...)` there would break the Source Ref / Carried From grammar for a hook:
+
+- **Carried From** — blank is normal and expected for any row that is not itself superseding an earlier one (the common case). The column's grammar is "either a valid Hyp ID, or empty" — not "either a Hyp ID, empty, or the literal string N/A plus free text."
+- **Evidence / Reason** — blank is permitted only when Status is `untested` and nothing yet needs to be said; this is Discovery's normal handoff case. The moment Status becomes anything else, Evidence/Reason is mandatory in the literal format that status requires (see Status Enum) — a generic `N/A (<reason>)` does not substitute for the status-specific required format.
+
+No other ledger column may ever be blank. Hyp ID, Service Key, Observation, Hypothesis, Status, and Source Ref must always contain a concrete value; none of them has a legitimate reason to be `N/A` once a row exists at all.
+
+### Ledger Serialization Grammar (authoritative; hook-parseable)
+
+This grammar is binding on every file that writes or reads a ledger table. It exists so that two independent implementations (e.g. two different hook authors, or a hook author and a skill author) parse and validate the same table the same way without guessing.
+
+**Table shape**: a standard GitHub-Flavored-Markdown pipe table — one header row, one separator row, then one data row per ledger entry, always in the fixed 8-column order: `Hyp ID | Service Key | Observation | Hypothesis | Status | Evidence / Reason | Source Ref | Carried From`.
+
+**Cell escaping and whitespace**:
+- A cell MUST NOT contain a literal newline. Content that would naturally span multiple lines (e.g. a multi-line evidence excerpt) must be flattened into one line using `; ` as an internal separator, or replaced with a Source Ref pointing at the full multi-line content in a file.
+- A literal `|` that is semantically part of a cell's content MUST be written escaped as `\|`. A parser MUST split a row on an unescaped `|` only — e.g. the Python pattern `re.split(r'(?<!\\)\|', line)` — and then un-escape `\|` back to `|` in the resulting cell text.
+- Leading and trailing whitespace in a cell is insignificant and MUST be trimmed by the parser before interpretation; authors should not rely on it for anything.
+- No cell may be blank except as listed in Ledger-Specific Blank-Field Exceptions above; any other blank or whitespace-only cell is a shape violation.
+
+**Status literal rule**: in the table cell itself, Status is written as the bare lowercase enum word with no Markdown formatting at all — no backticks, no bold, no italics (e.g. write `verified`, never `` `verified` ``). Backticks are used when the enum values are discussed in prose elsewhere in this document and in skill files, but never inside the actual table cell — a hook matching cell content against the enum literal must not have to strip Markdown formatting first.
+
+**Canonical Service Key casing (including IPv6)**:
+- General form: `<host>:<port>/<proto>`, or the literal `host-level`.
+- `<host>` — IPv4 in dotted-decimal with no leading zeros in any octet; a hostname is lowercase as resolved; an IPv6 address is wrapped in square brackets and normalized per RFC 5952 (lowercase hex digits, no leading zeros within a group, the single longest run of consecutive all-zero groups compressed with `::`), e.g. `[2001:db8::1]`.
+- `<port>` — decimal, no leading zeros, 1–65535.
+- `<proto>` — lowercase, e.g. `tcp`, `udp`, `icmp`. Any table elsewhere in the state file that displays a protocol in a different case for human readability (e.g. Discovery's `Open Services Detected` table) does not change this: the Service Key itself is always canonicalized to lowercase regardless of how a source table displays it.
+
+**EBNF**:
+
+```ebnf
+ledger_table     = header_row , sep_row , { data_row } ;
+header_row       = "| Hyp ID | Service Key | Observation | Hypothesis | Status | Evidence / Reason | Source Ref | Carried From |" ;
+sep_row          = "|" , 8 * ( "-"+ , "|" ) ;
+data_row         = "|" , ws , hyp_id , ws , "|" , ws , service_key , ws , "|" ,
+                    ws , cell , ws , "|" , ws , cell , ws , "|" ,
+                    ws , status , ws , "|" , ws , cell , ws , "|" ,
+                    ws , source_ref , ws , "|" , ws , carried_from , ws , "|" ;
+ws               = { " " } ;
+cell             = { pipe_escaped | plain_char } ;             (* no literal newline permitted *)
+pipe_escaped     = "\|" ;
+plain_char       = ? any character except "|" and newline ? ;
+hyp_id           = "H-" , digit , digit , digit , { digit } ;
+service_key      = "host-level" | ( host , ":" , port , "/" , proto ) ;
+host             = ipv4 | ipv6_bracketed | hostname ;
+ipv4             = octet , "." , octet , "." , octet , "." , octet ;
+octet            = ? 0-255, no leading zeros ? ;
+ipv6_bracketed   = "[" , ? RFC 5952 canonical lowercase IPv6 ? , "]" ;
+hostname         = lower_alnum , { lower_alnum | "-" | "." } ;
+port             = digit , { digit } ;                          (* 1-65535, no leading zeros *)
+proto            = lower_alpha , { lower_alpha } ;
+status           = "untested" | "verified" | "ruled-out" | "inconclusive"
+                  | "not-executed" | "deferred-accepted" | "superseded" ;
+source_ref       = ( "evidence:" , ev_id ) | ( "scan:" , label , "#L" , digit , { digit } , [ "-L" , digit , { digit } ] ) | "gap-accepted" ;
+ev_id            = "EV-" , digit , digit , digit , { digit } ;
+label            = lower_alnum , { lower_alnum | "-" } ;
+carried_from     = "" | hyp_id ;
+digit            = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
+lower_alpha      = "a" | "b" | ... | "z" ;
+lower_alnum      = lower_alpha | digit ;
+```
+
+**Mechanical vs. Semantic Checks** — a hook or reviewer can only mechanically verify the following, and must not claim to verify more:
+
+- **Shape valid** (mechanical): the row has exactly 8 cells in the fixed order; `Hyp ID` matches its regex and is unique within this ledger; `Service Key` matches its regex or is `host-level`; `Status` is exactly one of the seven enum literals, bare and unformatted; `Evidence / Reason` is non-blank whenever `Status` is not `untested`, and matches the required literal prefix for `not-executed`/`deferred-accepted`/`superseded`; `Source Ref` matches one of the three Source Ref forms; `Carried From` is blank or matches a Hyp ID that already exists earlier in this session's ledger history.
+- **Reference resolvable** (mechanical, but requires cross-referencing other tables — still pure string/set-membership, no semantic judgment): an `evidence:EV-NNN` Source Ref's EV-ID exists as a row in `## Evidence Index`; a `scan:<label>#...` Source Ref's label exists in `## Session Evidence Files` (or matches a file already cited by an Evidence Index row); a `not-executed`/`deferred-accepted` row's cited `CE-NNN` exists as a row of the matching Type in `## Consent & Acceptance Log`; a non-blank `Carried From` value exists as a Hyp ID that appeared in an earlier phase's ledger.
+- **Evidence semantically supports the claim** (**NOT mechanically checkable**): whether the material a Source Ref points to, or the prose in Evidence/Reason, actually substantiates the Observation, Hypothesis, or Status the row claims. No regex or hook can verify this — it is a matter of human judgment about whether the cited material truly means what the row says. This is handled by periodic **post-hoc human audit** (e.g. spot-checking a sample of `verified`/`ruled-out` rows against their cited evidence each session), never by the mechanical checks above. A row that is shape-valid and reference-resolvable is not thereby guaranteed to be substantively correct — see the invalid example below.
+
+**Valid example row**:
+
+```
+| H-007 | 10.10.10.9:443/tcp | TLS handshake returns certificate CN "legacy-internal.local", issued 2014, self-signed | Self-signed/expired certificate on an internet-reachable service may indicate neglected TLS hygiene and could allow MITM if clients don't validate it (T1557 — Adversary-in-the-Middle) | verified | Captured handshake and confirmed the default client config ignores validation errors — promoted to EXP-009 | evidence:EV-004 | |
+```
+
+This passes shape validation (8 cells, valid Hyp ID, valid Service Key, a bare enum Status literal, non-blank Evidence/Reason) and reference-resolvable validation (assuming `EV-004` exists in the Evidence Index). It still is not proof the evidence truly supports the claim — that is left to post-hoc audit.
+
+**Invalid example row** — shape-valid and reference-resolvable, but semantically a false positive (the exact filler pattern this grammar is designed to make visible to an auditor, even though a hook alone cannot reject it):
+
+```
+| H-008 | 10.10.10.9:443/tcp | insufficient data | this may be interesting | inconclusive | attempted testing, no result | scan:discovery-scan-1#L12 | |
+```
+
+A hook MUST reject this row on the **No Filler Credit** invariant if "insufficient data" matches its blocklist (a mechanical catch). But if the Observation were paraphrased to avoid the blocklist (e.g. "nothing notable found"), and `scan:discovery-scan-1#L12` is a real, resolvable line in a real registered evidence file — just one that has nothing to do with this service or observation — the row would pass every mechanical check (shape valid, reference resolvable) while still being invalid data. This is exactly the gap that **post-hoc human audit** exists to close; it is not a claim that any hook implementation in this repository currently performs this check, since no hook has been implemented yet (see Open Issues in the implementation reports).
 
 ### Lifecycle
 
