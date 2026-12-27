@@ -304,9 +304,14 @@ REPEAT (user-triggered):
   
   2. AI reads the exposure's remediation recommendation and generates
      a verification command — essentially testing whether the exposure
-     still exists (same approach as Phase 4 validation).
+     still exists (same approach as Phase 4 validation). Verification
+     commands that attempt the original exploit path are attack-class
+     under ctem-tool-execution-protocol.instructions.md and require
+     individual consent, with the plain-language what/why/risk/expected-result
+     disclosure, before the agent executes them directly; the user may
+     instead run the command manually and paste back results.
      
-  3. User executes and reports results.
+  3. User executes (or agent executes with consent) and results are obtained.
   
   4. AI determines outcome:
      - Fix successful → Action Status = verified,
@@ -488,3 +493,4 @@ Example closing message:
 |------|-----------|----------|
 | [remediation-sla.md](./references/remediation-sla.md) | **MUST read before starting Step 0** — contains the SLA default table, override rules, deadline calculation logic, effort level definitions, and regulatory context notes | **Required** before Step 0 |
 | [remediation-playbooks.md](./references/remediation-playbooks.md) | Step 1 (when user requests detailed steps for a specific action) or Step 5 (when generating verification commands for in-session fixes) — contains per-type remediation templates and verification procedures | Read on demand when user requests expansion or verification |
+| [ctem-tool-execution-protocol.instructions.md](../../instructions/ctem-tool-execution-protocol.instructions.md) | Step 5 — before offering to execute a verification command directly | Read before offering autonomous execution |
