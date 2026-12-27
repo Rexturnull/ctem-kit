@@ -14,12 +14,30 @@ This protocol governs how all CTEM skills and prompts interact with `ctem-state.
 | `not_started` | Phase has not begun |
 | `in_progress` | Phase is currently being executed |
 | `completed` | Phase finished with all outputs recorded |
+| `skipped` | Phase was bypassed via an explicit user override (see Phase Skip / Override Policy below); it produced no Summary section and its data must be treated as absent, not fabricated |
 
-No other status values are permitted.
+No other status values are permitted. `skipped` is not a substitute for `completed` — a phase may only become `completed` by actually running and producing its required Summary.
 
 ## Prerequisites
 
-A phase's prerequisite is met when all preceding phases have status `completed`. Scoping has no prerequisite.
+A phase's prerequisite is met when all preceding phases have status `completed` **or** `skipped`. Scoping has no prerequisite, and Scoping can never be `skipped` (see below).
+
+## Phase Skip / Override Policy
+
+This section is binding on `ctem-flow.agent.md`, `ctem-flow.prompt.md`, and all five phase skills — none of them may define a different skip/override behavior. It governs what happens when the user issues a `manual-override` request such as "Skip to Mobilization."
+
+**Never skippable — no override can relax this:**
+- Scoping must have produced a Scoping Summary with a concrete (non-blank, non-generic-`N/A`) Target Host/Hostname, a Business Criticality rating with its C/I/A ratings, and a non-empty In-Scope Services list, before any other phase may run at all. Every downstream phase's workflow structurally reads these fields to define what it is even assessing; there is no override-suppliable substitute for "what is in scope." If Scoping has not produced this, `/ctem-flow` MUST refuse any skip request and route the user to Scoping, regardless of which phase they asked to skip to.
+
+**What an override MAY relax:**
+- The user may bypass one or more intermediate phases' full workflow (e.g., Discovery's scanning, Prioritization's scoring, Validation's testing) and proceed directly to a later phase.
+- Each bypassed phase's Phase Status is set to `skipped`. It is never set to `completed` by an override — `completed` means the phase actually ran and wrote its Summary.
+
+**What an override can NEVER relax:**
+- It cannot fabricate a skipped phase's Summary data. The phase being entered must treat every field it would otherwise have sourced from a skipped phase using the Field Completion Policy's `N/A (phase skipped by user override, <Session ID>)` form, not an invented or assumed value.
+- It cannot waive a receiving phase's own load-bearing data requirements. If a phase cannot structurally proceed without data only a skipped phase would have produced (e.g., Validation has no exposures and no Observation–Hypothesis Ledger rows at all because both Discovery and Prioritization were skipped), the receiving phase MUST invoke Failure Protection (`BLOCKED: ...`) rather than inventing placeholder findings.
+- It cannot suppress future Backtrack Checks. The next `/ctem-flow` Decision Flow pass still runs its Backtrack Check against whatever state actually exists and may recommend backtracking to a `skipped` phase if gaps surface (e.g., new assets not in Scoping, or a later phase's own data suggests the skipped phase was actually needed). The original override does not pre-empt this.
+- It must be recorded: a `Transition Log` entry with `TYPE: override`, naming every phase being skipped and citing the user's explicit request as the reason.
 
 ## Before Starting Any Phase
 
