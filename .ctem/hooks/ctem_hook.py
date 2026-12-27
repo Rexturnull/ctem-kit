@@ -32,10 +32,22 @@ def _watchdog(signum, frame):
     os._exit(2)
 
 
+def _session_header():
+    """Called by the launcher: record the pinned model, effort and platform at the top of the telemetry."""
+    import platform
+    from ctem_hooks import telemetry
+    telemetry.log("session_header", model=os.environ.get("CTEM_MODEL"), reasoningEffort=os.environ.get("CTEM_EFFORT"),
+                  copilotVersion=os.environ.get("CTEM_COPILOT_VERSION"), python=platform.python_version(),
+                  platform=platform.system() + "-" + platform.machine(), runId=os.path.basename(os.environ.get("CTEM_RUN_DIR", "")))
+    return 0
+
+
 def main(argv):
     if len(argv) > 1 and argv[1] == "--selfcheck":
         from ctem_hooks import selfcheck
         return selfcheck.run(require_scope="--require-scope" in argv)
+    if len(argv) > 1 and argv[1] == "--header":
+        return _session_header()
     # Only sessions started by scripts/ctem-copilot.sh are guarded; others fall through to normal CLI permissions.
     if os.environ.get("CTEM_HOOKS") != "1":
         return 0

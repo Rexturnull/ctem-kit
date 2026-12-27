@@ -1,5 +1,6 @@
 """Preflight health check, run by the launcher (and at sessionStart) before the agent gets any tool."""
 import json
+import os
 import sys
 
 from . import policy, telemetry
@@ -9,6 +10,7 @@ from .scope import Scope
 
 REQUIRED_EVENTS = ("preToolUse", "permissionRequest", "postToolUse", "postToolUseFailure", "userPromptSubmitted",
                    "agentStop", "sessionStart", "sessionEnd")
+EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 PROBES = {"rm -rf x": "deny", "echo ok": "allow", "for i in 1; do ls; done": "deny"}
 
 
@@ -18,6 +20,11 @@ def checks(require_scope=False):
     def add(name, ok, detail=""):
         results.append({"check": name, "ok": bool(ok), "detail": detail})
 
+    add("ctem_hooks_enabled", os.environ.get("CTEM_HOOKS") == "1", "CTEM_HOOKS=1 is required (set by scripts/ctem-copilot.sh)")
+    effort = os.environ.get("CTEM_EFFORT")
+    if effort is not None or require_scope:
+        add("model_pinned", bool(os.environ.get("CTEM_MODEL")), os.environ.get("CTEM_MODEL", "CTEM_MODEL unset"))
+        add("effort_pinned", effort in EFFORTS, "CTEM_EFFORT=%s (allowed: %s)" % (effort, ", ".join(EFFORTS)))
     add("python>=3.9", sys.version_info >= (3, 9), sys.version.split()[0])
     rules = None
     try:

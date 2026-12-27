@@ -1,4 +1,5 @@
 """Event handlers for the Copilot CLI hook events. Each returns (output dict or None, exit code)."""
+import os
 import re
 import time
 
@@ -77,7 +78,10 @@ def stop(p, t0):
 
 def lifecycle(name):
     def h(p, t0):
-        telemetry.log(name, reason=p.get("reason"), source=p.get("source"), agentName=p.get("agentName"), **_ids(p))
+        extra = {}
+        if name == "session_start":
+            extra = {"model": os.environ.get("CTEM_MODEL"), "reasoningEffort": os.environ.get("CTEM_EFFORT")}
+        telemetry.log(name, reason=p.get("reason"), source=p.get("source"), agentName=p.get("agentName"), **dict(_ids(p), **extra))
         return None, 0
     return h
 
