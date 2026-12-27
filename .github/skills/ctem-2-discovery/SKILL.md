@@ -116,10 +116,11 @@ Parse nmap (or equivalent) output to build the service inventory and compare aga
 **Read [nmap-parsing.md](./references/nmap-parsing.md)** for detailed parsing rules if handling nmap output.
 
 **Actions:**
-1. Extract each open port: Port number, Protocol (TCP/UDP), Service name, Version string.
+1. Extract each port the scan output reports, regardless of state: Port number, Protocol (TCP/UDP), Service name, Version string (when available), and **Port State** (`open`, `closed`, or `filtered`, as the tool reports it — most scanners report closed/filtered ports too when a full-range or specific-port scan was run, not only open ones).
 2. Compare against Scoping Summary's `In-Scope Services`:
    - Match found → mark `In-Scope = Yes`
    - No match in Scoping → mark `In-Scope = Unexpected`
+3. **Coverage cross-check**: for every service in Scoping Summary's `In-Scope Services` list that does not appear anywhere in the scan output at all (not even as closed or filtered), add a row to this table with Port State `not-probed` and `In-Scope = Yes` — this makes the Scoping/Discovery coverage cross-check (see ctem-state-protocol.instructions.md § Machine-Checkable Invariants, item 1) resolvable against a real row instead of requiring a row to be force-added to a table that has no place for it. A `not-probed` row still needs its own Ledger row (Source Ref `gap-accepted` if nothing was observed, per the No Filler Rows rule below) — it is not itself evidence of anything, only a record that no scan reached this service.
 
 **Handling Unexpected Services:**
 
@@ -316,13 +317,14 @@ Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discov
 
 #### Open Services Detected
 
-| # | Port | Protocol | Service | Version | In-Scope |
-|---|------|----------|---------|---------|----------|
-| 1 | 22   | TCP      | SSH     | OpenSSH 8.9 | Yes |
-| 2 | 80   | TCP      | HTTP    | Apache 2.4.52 | Yes |
-| 3 | 3306 | TCP      | MySQL   | 8.0.30 | User-added |
+| # | Port | Protocol | Service | Version | Port State | In-Scope |
+|---|------|----------|---------|---------|------------|----------|
+| 1 | 22   | TCP      | SSH     | OpenSSH 8.9 | open | Yes |
+| 2 | 80   | TCP      | HTTP    | Apache 2.4.52 | open | Yes |
+| 3 | 3306 | TCP      | MySQL   | 8.0.30 | open | User-added |
+| 4 | 443  | TCP      | (none — port not open) | N/A | filtered | Yes |
 
-*(The Protocol column here displays in whatever case the scan tool reports, e.g. `TCP`. The ledger's Service Key is always canonicalized to lowercase, e.g. `host:22/tcp`, regardless of this table's display casing — see the Ledger Serialization Grammar in ctem-state-protocol.instructions.md.)*
+*(The Protocol column here displays in whatever case the scan tool reports, e.g. `TCP`. The ledger's Service Key is always canonicalized to lowercase, e.g. `host:22/tcp`, regardless of this table's display casing — see the Ledger Serialization Grammar in ctem-state-protocol.instructions.md. The **Port State** column is one of `open`, `closed`, `filtered`, or `not-probed` — see Step 1 below; this is what lets a scoped service that is not open still satisfy the Scoping/Discovery coverage cross-check without being misclassified as an unlisted coverage gap.)*
 
 #### Exposures Found
 

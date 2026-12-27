@@ -141,8 +141,10 @@ Define the evaluation perimeter:
 | Field | Description |
 |-------|-------------|
 | Attack Surface Boundary | e.g. "host-level only", "includes adjacent VLAN" |
-| In-Scope Services | Ports and protocols to assess (e.g. HTTP 80, HTTPS 443, SSH 22) |
+| In-Scope Services | Ports and protocols to assess, each written with **both** a human-readable label **and** its canonical Service Key in the form `<label> (<Service Key>)`, e.g. `HTTP (10.10.10.5:80/tcp)`, `HTTPS (10.10.10.5:443/tcp)`, `SSH (10.10.10.5:22/tcp)` |
 | Out-of-Scope | Explicitly excluded components (e.g. "backend DB on separate segment") |
+
+**Canonical Service Key derivation**: for every service the user names as in-scope, derive its Service Key as `<Target Host>:<port>/<proto>` using the exact canonicalization rules in ctem-state-protocol.instructions.md § Ledger Serialization Grammar (lowercase host/proto, IPv6 bracketed and RFC-5952-normalized, no leading zeros in the port). If the user names a service by protocol/role only without a port (e.g. "the web server") and the port is not yet known, ask for the port before recording the entry — a Service Key with no port cannot be derived, and a free-text-only entry cannot be cross-checked against Discovery's `Open Services Detected` table by the Machine-Checkable Invariants in ctem-state-protocol.instructions.md. This is what lets Discovery's and the Ledger's coverage cross-check match Scoping's list by Service Key rather than by comparing free-text labels.
 
 If port/service information is unknown, suggest the user run a service scan — see [tool-commands.md](./references/tool-commands.md).
 
@@ -168,7 +170,7 @@ After all steps are complete, write the following table into `ctem-state.md` as 
 | Availability Rating | <low/moderate/high> |
 | Business Criticality | <critical/high/moderate/low> |
 | Attack Surface Boundary | <boundary description> |
-| In-Scope Services | <ports and protocols> |
+| In-Scope Services | <label (Service Key)>, <label (Service Key)>, ... — e.g. `HTTP (10.10.10.5:80/tcp), SSH (10.10.10.5:22/tcp)` |
 | Out-of-Scope | <excluded items or "None"> |
 | Owner / Team | <owner or `N/A (no owner/team designated for this host)`> |
 | Notes | <any additional context> |
@@ -192,7 +194,7 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] OS / Platform confirmed
 - [ ] Role / Service defined
 - [ ] Business Criticality assessed (CIA triad; C/I/A ratings recorded individually in Scoping Summary, not only the aggregate level)
-- [ ] Attack surface boundary defined (In-Scope Services must list at least one port/protocol; Out-of-Scope documented)
+- [ ] Attack surface boundary defined (In-Scope Services must list at least one port/protocol, each with its canonical Service Key alongside the human-readable label; Out-of-Scope documented)
 - [ ] Asset profile created or updated (reports/assets/)
 - [ ] Scoping Summary written to ctem-state.md
 ```
