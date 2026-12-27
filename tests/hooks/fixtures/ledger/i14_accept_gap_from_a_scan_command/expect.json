@@ -1,0 +1,8 @@
+{
+  "phase": null,
+  "codes": [
+    "consent_ref"
+  ],
+  "exposures": false,
+  "note": "an approved nmap call is not a gap acceptance"
+}

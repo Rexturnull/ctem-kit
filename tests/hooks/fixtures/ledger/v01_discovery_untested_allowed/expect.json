@@ -1,0 +1,6 @@
+{
+  "phase": "Discovery",
+  "codes": [],
+  "exposures": false,
+  "note": "Discovery: coverage only. untested rows, a closed and a filtered port (probeRef) and an accepted gap are all fine"
+}

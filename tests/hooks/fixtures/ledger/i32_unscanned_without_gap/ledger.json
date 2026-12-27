@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "fixture",
+  "target": {
+    "host": "10.0.0.5"
+  },
+  "scope": [
+    {
+      "serviceKey": "10.0.0.5:8081/tcp",
+      "inScope": "yes",
+      "probeState": "unscanned"
+    }
+  ],
+  "rows": [],
+  "snapshots": []
+}

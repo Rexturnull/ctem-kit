@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "fixture",
+  "target": {
+    "host": "10.0.0.5"
+  },
+  "scope": [],
+  "rows": [],
+  "snapshots": []
+}

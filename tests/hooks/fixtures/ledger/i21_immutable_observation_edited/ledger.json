@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "fixture",
+  "target": {
+    "host": "10.0.0.5"
+  },
+  "scope": [
+    {
+      "serviceKey": "10.0.0.5:22/tcp",
+      "inScope": "yes",
+      "probeState": "open",
+      "probeRef": ".ctem/evidence/scan1.txt#L2-2"
+    }
+  ],
+  "rows": [
+    {
+      "id": "H-001",
+      "serviceKey": "10.0.0.5:22/tcp",
+      "observation": "Banner changed after the fact",
+      "hypothesis": "This OpenSSH version may allow password guessing",
+      "sourceRef": ".ctem/evidence/scan1.txt#L2-2",
+      "status": "untested",
+      "carriedFrom": null
+    }
+  ],
+  "snapshots": [
+    {
+      "seq": 1,
+      "phase": "Discovery",
+      "takenAt": "2026-01-01T10:00:00Z",
+      "rows": [
+        {
+          "id": "H-001",
+          "serviceKey": "10.0.0.5:22/tcp",
+          "observation": "Banner OpenSSH_8.9p1 Ubuntu-3ubuntu0.1 on connect",
+          "hypothesis": "This OpenSSH version may allow password guessing",
+          "sourceRef": ".ctem/evidence/scan1.txt#L2-2",
+          "carriedFrom": null,
+          "status": "untested"
+        }
+      ],
+      "prevDigest": "genesis",
+      "digest": "71de1b35a2adf62357dd144c44ef685cd340a4199f4e0bdfda5959ebfacfb6ce"
+    }
+  ]
+}

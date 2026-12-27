@@ -1,0 +1,6 @@
+{
+  "phase": "Discovery",
+  "codes": [],
+  "exposures": false,
+  "note": "a declined command bound to the same host and port: not-executed is terminal and covers the service"
+}

@@ -1,0 +1,8 @@
+{"event": "pre_decision", "toolCallId": "tc-approved-22", "decision": "ask", "level": 2, "command": "nmap -sV -p 22 10.0.0.5", "targets": "10.0.0.5"}
+{"event": "post", "toolCallId": "tc-approved-22", "exitCode": 0}
+{"event": "pre_decision", "toolCallId": "tc-declined-80", "decision": "ask", "level": 2, "command": "nmap -p 80 --script vuln 10.0.0.5", "targets": "10.0.0.5"}
+{"event": "prompt", "turn": 3}
+{"event": "pre_decision", "toolCallId": "tc-gap-8081", "decision": "ask", "level": 3, "command": "python3 scripts/ctem-ledger.py accept-gap --service-key 10.0.0.5:8081/tcp --reason window closed"}
+{"event": "post", "toolCallId": "tc-gap-8081", "exitCode": 0}
+{"event": "pre_decision", "toolCallId": "tc-approved-other", "decision": "ask", "level": 2, "command": "nmap -p 443 10.0.0.9", "targets": "10.0.0.9"}
+{"event": "post", "toolCallId": "tc-approved-other", "exitCode": 0}

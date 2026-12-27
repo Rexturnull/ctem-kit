@@ -1,0 +1,7 @@
+{
+  "phase": "Validation",
+  "codes": [],
+  "exposures": true,
+  "note": "every status in use, superseded chain left out",
+  "stateText": "| 1 | EXP-001 | Default credentials | ... |"
+}

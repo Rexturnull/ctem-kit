@@ -1,0 +1,7 @@
+{
+  "phase": "Validation",
+  "codes": [],
+  "exposures": true,
+  "note": "Validation with no exposures at all is valid when every row is resolved",
+  "stateText": ""
+}

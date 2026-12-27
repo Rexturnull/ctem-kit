@@ -1,0 +1,8 @@
+{
+  "phase": null,
+  "codes": [
+    "schema"
+  ],
+  "exposures": false,
+  "note": "the schema itself requires exposureId when independentlyExploitable is true"
+}

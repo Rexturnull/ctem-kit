@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "fixture",
+  "target": {
+    "host": "10.0.0.5"
+  },
+  "scope": [
+    {
+      "serviceKey": "10.0.0.5:80/tcp",
+      "inScope": "yes",
+      "probeState": "open",
+      "probeRef": ".ctem/evidence/scan1.txt#L3-3"
+    }
+  ],
+  "rows": [
+    {
+      "id": "H-001",
+      "serviceKey": "10.0.0.5:80/tcp",
+      "observation": "Service banner lists a legacy cipher suite",
+      "hypothesis": "This OpenSSH version may allow password guessing",
+      "sourceRef": ".ctem/evidence/scan1.txt#L3-3",
+      "status": "not-executed",
+      "carriedFrom": null,
+      "reason": "User declined the vulnerability script run",
+      "consentRef": {
+        "kind": "denied",
+        "id": "tc-declined-80"
+      }
+    }
+  ],
+  "snapshots": []
+}

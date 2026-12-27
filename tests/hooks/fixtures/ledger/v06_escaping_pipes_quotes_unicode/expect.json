@@ -1,0 +1,6 @@
+{
+  "phase": "Discovery",
+  "codes": [],
+  "exposures": false,
+  "note": "the Markdown escaping problem does not exist in JSON"
+}

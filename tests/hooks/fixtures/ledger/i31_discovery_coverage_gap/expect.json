@@ -1,0 +1,8 @@
+{
+  "phase": "Discovery",
+  "codes": [
+    "coverage_gap"
+  ],
+  "exposures": false,
+  "note": "open service with no row, no probe-closed record and no accepted gap"
+}

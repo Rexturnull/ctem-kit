@@ -1,0 +1,9 @@
+{
+  "phase": null,
+  "codes": [
+    "carried_not_superseded",
+    "status_regression"
+  ],
+  "exposures": false,
+  "note": ""
+}
