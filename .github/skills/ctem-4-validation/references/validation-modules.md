@@ -45,9 +45,12 @@ as follows:
     ordered by Adjusted Severity (highest first).
 (4) For each exposure, generate validation sub-tasks (PoC execution, version confirmation,
     service interaction testing).
-(5) For each Affected Service, generate reasonable exploratory sub-tasks (directory
-    enumeration, credential testing, injection testing) to discover exposures that
-    automated scanners may have missed.
+(5) The Observation–Hypothesis Ledger (from Discovery, carried forward in the state file)
+    is the sole source of exploratory sub-tasks. For every `untested` or `inconclusive`
+    ledger row, generate one exploratory sub-task that directly tests that row's
+    hypothesis, citing its Hyp ID. Never generate an exploratory sub-task for a service
+    or technique that has no corresponding ledger row, and never generate one for a
+    service the user has not approved as in-scope.
 (6) Include an "Attack Path Analysis" section to track chains between confirmed exposures.
 
 Each time you receive results from the tester:
@@ -82,14 +85,13 @@ Rules:
    - Version/service confirmation
    - PoC execution (specific to the CVE or exposure type)
    - Variant testing (related CVEs or alternative exploitation paths)
-3. For each unique Affected Service, add exploratory sub-tasks:
-   - Web services (HTTP/HTTPS): directory enumeration, login page discovery,
-     parameter injection testing (SQLi, LFI/RFI, XSS), default credential testing
-   - File services (FTP/SMB): anonymous access, file enumeration, sensitive file search,
-     write permission testing
-   - Remote access (SSH/RDP): weak credential testing, version-specific vulnerabilities
-   - Database services (MySQL/MSSQL/PostgreSQL): default credentials, unauthorized access
-   - Other services: banner confirmation, version-specific vulnerability search
+3. For every `untested` or `inconclusive` row in the Observation–Hypothesis Ledger,
+   add one exploratory sub-task under the corresponding service's root task, phrased
+   as a direct test of that row's hypothesis and citing its Hyp ID (e.g. "Test whether
+   the custom handshake accepts the vendor default sequence (H-001)"). Do not add a
+   sub-task for any service type pattern that is not backed by an actual ledger row —
+   the ledger is the only source of exploratory tasks, not a per-service-type checklist.
+   Exclude services the user has not approved as in-scope.
 4. Add an "Attack Path Analysis" section at the end (initially empty, populated
    dynamically as exposures are confirmed).
 5. All tasks start as "to-do".
@@ -142,7 +144,7 @@ attack chains.
 An attack chain is a sequence of exploits where one confirmed exposure enables or
 amplifies another. Common patterns:
 - Information disclosure → credential extraction → authenticated access
-  (e.g., FTP anonymous → password file → admin login)
+  (e.g., unauthenticated file share access → credential file found → service login)
 - Local file inclusion → sensitive file read → credential reuse
   (e.g., LFI on web → read /etc/passwd → SSH brute-force with known users)
 - SQL injection → database credential extraction → database server access

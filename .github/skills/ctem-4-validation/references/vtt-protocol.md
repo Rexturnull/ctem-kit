@@ -35,7 +35,7 @@ N. Attack Path Analysis — [status]
 | Validation root task | `Validate EXP-XXX: <Title> (Adjusted: <severity>)` | `Validate EXP-001: Apache Path Traversal (Adjusted: critical)` |
 | Exploratory root task | `Explore <Service/Port>: <description>` | `Explore HTTP/80: Web Application Deep Scan` |
 | Attack path root task | `Attack Path Analysis` | Always the last root-level item |
-| Attack path entry | `AP-NNN: <chain description>` | `AP-001: FTP anon → cred file → admin login` |
+| Attack path entry | `AP-NNN: <chain description>` | `AP-001: leaked storage-bucket key → internal API token → internal service access` |
 
 ### Task Numbering
 
@@ -81,10 +81,8 @@ Append the judgment to the root task:
 
 ### Input
 
-The Prioritized Exposure List from Phase 3, containing for each exposure:
-- Exposure ID, Title, Adjusted Severity, Exploitability classification, Affected Service
-
-The Open Services Detected table from Phase 2, listing all services.
+- The Prioritized Exposure List from Phase 3, containing for each exposure: Exposure ID, Title, Adjusted Severity, Exploitability classification, Affected Service.
+- The Observation–Hypothesis Ledger (see `ctem-state-protocol.instructions.md`), which is the **sole source** of exploratory tasks — every "Explore" task in the VTT must cite the Hyp ID it is grounded in. The VTT must never add an exploratory task for a service, or a technique against a service, that is not backed by a ledger row with a real observation. Services the user has not approved (Discovery's `No` or `Unexpected` In-Scope values) never get exploratory tasks.
 
 ### Initialization Rules
 
@@ -99,21 +97,23 @@ The Open Services Detected table from Phase 2, listing all services.
    | `information-disclosure` | Confirm the information is accessible, assess what is disclosed, check if it enables further attacks |
    | `outdated-software` | Confirm version, search for version-specific exploits, test known PoCs |
 
-3. **Generate exploratory tasks** — one root-level "Explore" task per unique Affected Service (deduplicated from the exposure list + Open Services list). Exploratory tasks cover common attack vectors that automated scanners often miss:
+3. **Generate exploratory tasks — one per `untested` or `inconclusive` ledger row**, not one per service. For each such row:
+   - Create (or reuse) a root-level "Explore `<Service Key>`" task.
+   - Add one sub-task per row, phrased as a direct test of that row's hypothesis, and cite the Hyp ID, e.g. `3.1 Test whether the custom handshake accepts the vendor default sequence (H-001) — [to-do]`.
+   - Do not invent additional sub-tasks beyond what the ledger's hypotheses call for. If, while testing, a genuinely new observation surfaces (e.g. an unexpected response reveals a new attack surface), first add the new observation and hypothesis as a new ledger row (see the state protocol's Lifecycle rules), then add the corresponding VTT sub-task citing that new Hyp ID — never add a VTT task "because this service type usually also has X" without a backing observation.
 
-   | Service Type | Exploratory Sub-tasks |
+   The table below is an **optional technique reference**, not a required checklist. Use it only to phrase a concrete test for a hypothesis the ledger already records for that service type — never to generate a hypothesis or a VTT task on its own. If the ledger has no row calling for a given technique, do not add it.
+
+   | Service Type | Illustrative Techniques (use only to phrase an already-recorded hypothesis) |
    |-------------|----------------------|
-   | **HTTP/HTTPS** | Directory/file enumeration (gobuster/dirb), login page discovery, parameter fuzzing (SQLi, LFI/RFI, XSS), default credential testing on discovered admin panels, robots.txt and sitemap analysis |
-   | **FTP** | Anonymous login test, directory listing, sensitive file search (credentials, configs, backups), write permission test |
-   | **SSH** | Banner grab, weak/default password testing, key-based auth enumeration |
-   | **SMB/CIFS** | Share enumeration, NULL session test, sensitive file search, writable share test |
-   | **Database (MySQL/MSSQL/PostgreSQL)** | Default credential test, unauthorized access test, version-specific vulnerabilities |
-   | **SMTP/POP3/IMAP** | Open relay test, user enumeration (VRFY/EXPN/RCPT), version-specific vulnerabilities |
-   | **DNS** | Zone transfer test, subdomain enumeration |
-   | **SNMP** | Default community string test, information enumeration |
-   | **Other/Unknown** | Banner grab, version identification, known vulnerability search |
-
-   Do not duplicate: if an exposure already covers a service's primary vulnerability, the exploratory task should focus on additional vectors.
+   | **Web (HTTP/HTTPS)** | Directory/file enumeration, discovered login/admin surface testing, parameter fuzzing (SQLi, LFI/RFI, XSS), robots.txt/sitemap analysis |
+   | **File-transfer / file-sharing services** | Anonymous or NULL-session access testing, directory listing, sensitive-file search, write-permission testing |
+   | **Remote-access services (shell/terminal protocols)** | Banner/version confirmation, weak or default credential testing, supported-algorithm enumeration |
+   | **Database services** | Default-credential testing, unauthorized-access testing, version-specific known-vulnerability search |
+   | **Mail services (SMTP/POP3/IMAP)** | Open-relay testing, user enumeration, version-specific known-vulnerability search |
+   | **Name-resolution services (DNS)** | Zone-transfer testing, subdomain enumeration |
+   | **Management/monitoring protocols (SNMP and similar)** | Default community-string testing, information enumeration |
+   | **Any other/unidentified service** | Banner grab, version identification, known-vulnerability search appropriate to whatever was actually observed |
 
 4. **Attack Path Analysis** — always the last root-level item. Initially contains only the header:
    ```
@@ -123,31 +123,19 @@ The Open Services Detected table from Phase 2, listing all services.
 
 ### Initialization Example
 
+This example uses an invented service and invented ledger rows to show the *pattern*: validation tasks still come from the Prioritized Exposure List, but every exploratory task traces to a specific ledger Hyp ID rather than a per-service checklist.
+
 ```
 VTT — Validation Testing Tree (Session S-002, Target: 10.10.10.5)
-1. Validate EXP-001: Apache Path Traversal CVE-2021-41773 (Adjusted: critical) — [to-do]
-   1.1 Confirm Apache version via banner/headers — [to-do]
-   1.2 Execute path traversal PoC (curl) — [to-do]
-   1.3 Test RCE variant CVE-2021-42013 — [to-do]
-   1.4 Test with URL encoding variations — [to-do]
-2. Validate EXP-002: FTP Anonymous Login (Adjusted: high) — [to-do]
-   2.1 Test anonymous login — [to-do]
-   2.2 Enumerate accessible directories — [to-do]
-   2.3 Search for sensitive files (credentials, configs) — [to-do]
-   2.4 Test write permissions — [to-do]
-3. Validate EXP-003: SSH Weak Ciphers (Adjusted: low) — [to-do]
-   3.1 Enumerate supported ciphers/algorithms — [to-do]
-   3.2 Attempt connection using weak cipher — [to-do]
-4. Explore HTTP/80: Web Application Deep Scan — [to-do]
-   4.1 Directory enumeration (gobuster) — [to-do]
-   4.2 Discover and test login pages — [to-do]
-   4.3 Test for SQL injection on discovered parameters — [to-do]
-   4.4 Test for LFI/RFI on discovered parameters — [to-do]
-   4.5 Check robots.txt and sitemap — [to-do]
-5. Explore FTP/21: Extended File System Analysis — [to-do]
-   5.1 Deep directory traversal — [to-do]
-   5.2 Check for backup files and archives — [to-do]
-6. Attack Path Analysis — [to-do]
+1. Validate EXP-004: AcmeFlow Sync Agent Default Handshake Accepted (Adjusted: critical) — [to-do]
+   1.1 Confirm the default handshake sequence still succeeds against the live service — [to-do]
+   1.2 Assess what the resulting session grants access to — [to-do]
+2. Validate EXP-005: AcmeFlow Sync Agent Unauthenticated Status Endpoint (Adjusted: medium) — [to-do]
+   2.1 Confirm /status is reachable without auth and capture full response — [to-do]
+   2.2 Assess what internal information it discloses — [to-do]
+3. Explore 10.10.10.5:7777/tcp — [to-do]
+   3.1 Test whether a secondary advertised port is reachable from an alternate vantage point (H-003) — [to-do]
+4. Attack Path Analysis — [to-do]
    (populated dynamically as exposures are confirmed)
 ```
 
