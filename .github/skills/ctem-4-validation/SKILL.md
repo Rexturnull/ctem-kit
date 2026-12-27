@@ -248,7 +248,7 @@ After the validation loop ends, perform a final attack path analysis.
 3. Identify chains where one exposure's exploitation enables or amplifies another.
 4. For each chain, generate an Attack Path entry:
    - Path ID: `AP-NNN` (sequential).
-   - Chain: ordered list of Exposure IDs (every step must be an Exposure ID per the gate above — no chain step may be referenced only in narrative prose).
+   - Chain: ordered list of Exposure IDs (every step **listed in this Chain column** must be an Exposure ID per the gate above — the `Chain` column itself never contains a bare narrative description in place of an Exposure ID; this restriction applies only to the `Chain` column, not to the `Description` narrative, which is expected to contain narrative preconditions with no Exposure ID).
    - Description: step-by-step narrative.
    - Combined Impact: typically the highest impact in the chain, or escalated if the chain achieves deeper access.
    - Status: `confirmed` (all links validated), `partial` (some links validated), or `theoretical` (chain identified but unvalidated links remain).
@@ -394,7 +394,7 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] VTT initialized and presented to user (every exploratory task cites the ledger Hyp ID it is grounded in; no task added for an unapproved or out-of-scope service)
 - [ ] All exposures validated (or marked inconclusive / user chose early-exit)
 - [ ] Newly discovered exposures registered and scored in-place (if any)
-- [ ] Every independently exploitable attack-chain step has its own Exposure ID (Step 3 chain-step registration gate satisfied — no chain step exists only as narrative prose; narrative preconditions are labeled as such, not given Exposure IDs)
+- [ ] Every independently exploitable attack-chain step listed in an Attack Path's **`Chain` column** has its own Exposure ID (Step 3 chain-step registration gate satisfied — the `Chain` column itself never substitutes a bare narrative description for an Exposure ID; this restriction is scoped to the `Chain` column only — narrative preconditions belong in, and are expected in, the `Description` field, and are never given Exposure IDs)
 - [ ] Attack path analysis completed
 - [ ] Every Observation–Hypothesis Ledger row is resolved: Status is `verified`, `ruled-out`, `inconclusive`, `not-executed`, `deferred-accepted`, or `superseded` for every row — not just the rows that became registered exposures, and no row remains `untested`
 - [ ] Asset Profile Exposure Registry and Current Risk Summary updated (reports/assets/)
