@@ -95,7 +95,7 @@ Read the Scoping Summary to build a tailored scan plan:
 5. **Web role**: if the host's Role/Service involves web serving, recommend Nuclei web-specific templates.
 6. **Output format guidance**: suggest output flags that produce parseable results (e.g., `nmap -oN`, `nuclei -jsonl`).
 
-Output the commands verbatim (with the target IP and port list filled in from Scoping Summary). These are scan-class commands — read [ctem-tool-execution-protocol.instructions.md](../../instructions/ctem-tool-execution-protocol.instructions.md) and offer batch consent to run them directly, auto-parsing the results; if the user prefers, they may instead run them manually and paste back results or a file path. Tell the user:
+Output the commands verbatim (with the target IP and port list filled in from Scoping Summary). These are scan-class commands — read [ctem-tool-execution-protocol.instructions.md](../../instructions/ctem-tool-execution-protocol.instructions.md) and offer batch consent to run them directly, auto-parsing the results; if the user prefers, they may instead run them manually and paste back results or a file path. **In VS Code (no direct CLI execution available to the agent), autonomous execution is not available at all — the user always executes these commands manually** and pastes back the output or a file path; only the Copilot CLI agent can offer the consent-based direct-execution path described above. Tell the user:
 > *"I can run these scans directly and parse the results automatically, or you can run them yourself and share the output — paste it or provide the file path. You can approve all of them, approve only some, or run them yourself. If you have results from other tools, share those too and I'll process them as manual findings."*
 
 **WAIT** for either consent-to-execute or pasted results before proceeding to Step 1.
@@ -206,21 +206,24 @@ When the user describes a finding in natural language:
 
 ### Step 2.5 — Observation–Hypothesis Ledger
 
-**You MUST read the "Observation–Hypothesis Ledger" section of [ctem-state-protocol.instructions.md](../../instructions/ctem-state-protocol.instructions.md) before starting this step.** It defines the required schema and the two machine-checkable invariants (coverage and resolution).
+**You MUST read the "Observation–Hypothesis Ledger" section of [ctem-state-protocol.instructions.md](../../instructions/ctem-state-protocol.instructions.md) before starting this step.** It defines the required schema (Hyp ID, Service Key, Observation, Hypothesis, Status, Evidence/Reason, Source Ref, Carried From), the fixed five-value Status enum, and the machine-checkable invariants (observation-backed coverage, accepted-gap coverage, no filler credit, resolution, ID stability).
 
-Work the way a real attacker works, not the way a fixed checklist works: for **every** in-scope service in the Open Services Detected table (Step 1), re-read what the scan output actually showed for that service — the banner, the version string, any auth prompt, any response headers, any exposed config/path, any unusual or undocumented behavior — and reason forward from those specific observations, not from the service's category in the abstract.
+Work the way a real attacker works, not the way a fixed checklist works: for **every** in-scope or user-added service in the Open Services Detected table (Step 1), re-read what the scan output actually showed for that service — the banner, the version string, any auth prompt, any response headers, any exposed config/path, any unusual or undocumented behavior — and reason forward from those specific observations, not from the service's category in the abstract.
 
 **For each service:**
-1. Identify every distinct observation in the scan output that could be security-relevant (not just "it's running" — the actual detail: e.g. a specific banner string, a non-standard response, a reachable endpoint, an auth mechanism's behavior).
-2. For each observation, derive one or more hypotheses about what it might mean if an attacker pursued it. A hypothesis must be a testable claim, not a restatement of the observation. Optionally tag it with a MITRE ATT&CK technique ID or PTES phase if one clearly fits — do not force a tag that doesn't fit.
-3. Set an initial Status:
+1. Compute its **Service Key**: `<Target Host>:<Port>/<Protocol>` from the Scoping Summary's Target Host and this service's Discovery row.
+2. Identify every distinct observation in the scan output that could be security-relevant (not just "it's running" — the actual detail: e.g. a specific banner string, a non-standard response, a reachable endpoint, an auth mechanism's behavior).
+3. For each observation, derive one or more hypotheses about what it might mean if an attacker pursued it, and assign each a new sequential **Hyp ID** (`H-001`, `H-002`, ...). A hypothesis must be a testable claim, not a restatement of the observation. Optionally tag it with a MITRE ATT&CK technique ID or PTES phase if one clearly fits — do not force a tag that doesn't fit.
+4. Record the **Source Ref** for each row: a pointer back to the actual scan output (`<file-or-paste-label>#<line-or-marker>`) — never a vague or absent reference.
+5. Set an initial Status from the fixed enum:
    - `verified` or `ruled-out` only if the scan output itself already contains enough evidence to resolve it (rare at this stage — most hypotheses require active testing, which is Validation's job).
-   - `untested` otherwise (the normal case). State a brief reason if useful (e.g., "requires active auth attempt, deferred to Validation").
-4. Write the ledger as `#### Observation–Hypothesis Ledger` under the Discovery Summary, using the schema from the protocol.
-5. Apply the **Coverage invariant**: if a service has no observation worth turning into a hypothesis (e.g. a closed-looking service with no distinguishing detail at all), still add one row stating that explicitly (e.g. Observation: "no version, banner, or behavior beyond port state observed"; Hypothesis: "insufficient data this session to hypothesize further"; Status: `untested`; Reason: "re-scan with service-specific detection may surface more detail"). A service may **not** be silently absent from the ledger.
-6. If, after this exercise, a service genuinely has no scan-class technique available to produce any observation (e.g. the available tools have no module for that protocol), record that under `Scan Coverage Gaps` in the Discovery Summary and ask the user whether to accept the gap or add a tool/technique before completing Discovery — this is the same escalation used for unexpected services, just triggered by a different cause.
+   - `untested` otherwise (the normal case, and only a valid interim state — Validation must resolve it further). State a brief reason if useful (e.g., "requires active auth attempt, deferred to Validation").
+6. Write the ledger under the one fixed heading `#### Observation–Hypothesis Ledger` (no phase suffix) under the Discovery Summary, using the schema from the protocol.
+7. **Observation-backed coverage**: every in-scope/user-added service must have at least one row with a real Source Ref (not `gap-accepted`).
+8. **No filler rows**: if a service genuinely has no distinguishing detail at all (e.g. a closed-looking service with only a port-state observation and nothing else), do not record a placeholder like "insufficient data" as `untested` — that would never resolve and does not count as coverage. Instead, either (a) record the one real observation available (even just "port open, no banner or version returned") with a genuine hypothesis however modest (e.g. "service identity unconfirmed; may be a non-standard or deliberately silent service"), or (b) if truly nothing can be said even at that level, ask the user to accept this as a gap and record a single row with Status `deferred-accepted`, Source Ref `gap-accepted`, and Evidence/Reason `ACCEPTED (user, <timestamp>): <reason, e.g. "no banner returned, no further scan-class technique available this session">`. This is **accepted-gap coverage**, tracked separately from observation-backed coverage — never summed into one number.
+9. If, after this exercise, a service genuinely has no scan-class technique available to produce any observation (e.g. the available tools have no module for that protocol), record that under `Scan Coverage Gaps` in the Discovery Summary and ask the user whether to accept the gap (→ `deferred-accepted` row as above) or add a tool/technique before completing Discovery — this is the same escalation used for unexpected services, just triggered by a different cause.
 
-This ledger is not exhaustive on its own — Validation will test the `untested` rows and may derive further hypotheses as testing surfaces new observations. Discovery's job is to make sure every observed service has started that chain, not to finish it.
+This ledger is not exhaustive on its own — Validation is the sole consumer of its `untested` and `inconclusive` rows as exploratory tasks, and may derive further hypotheses (new Hyp IDs, with `Carried From` pointing back to the originating row where relevant) as testing surfaces new observations. Discovery's job is to make sure every observed service has started that chain, not to finish it. Every Hyp ID Discovery assigns here must still be present, unchanged in identity, in Validation's and any later phase's ledger.
 
 ### Step 3 — Exposure Consolidation & Registration
 
@@ -318,15 +321,15 @@ Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discov
 | # | Exposure ID | Title | Type | Raw Severity | CVE | Affected Service | Source Tool | Status |
 |---|-------------|-------|------|-------------|-----|------------------|-------------|--------|
 | 1 | EXP-001 | Apache Path Traversal | vulnerability | high | CVE-2021-41773 | HTTP/80 | nuclei | new |
-| 2 | EXP-002 | SSH Weak Ciphers | misconfiguration | medium | — | SSH/22 | nmap-script | new |
+| 2 | EXP-002 | SSH Weak Ciphers | misconfiguration | medium | N/A (misconfiguration finding, no CVE assigned) | SSH/22 | nmap-script | new |
 
 #### Observation–Hypothesis Ledger
 
-<ledger table per the schema in ctem-state-protocol.instructions.md — one or more rows per in-scope service, covering every row in Open Services Detected above>
+<ledger table per the schema in ctem-state-protocol.instructions.md — one or more rows per in-scope/user-added service, covering every row in Open Services Detected above, each with a stable Hyp ID, Service Key, and Source Ref>
 
 #### Scan Coverage Gaps
 
-<list any in-scope service with no observation/hypothesis this session, and whether the user accepted the gap — or state "None">
+<list any in-scope service with no observation-backed ledger row this session and the corresponding `deferred-accepted` row's recorded acceptance — or state "None">
 
 #### Summary Statistics
 
@@ -336,7 +339,9 @@ Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discov
 | By Severity | critical: N, high: N, medium: N, low: N, info: N |
 | By Status | new: N, known: N, escalated: N, reopened: N, mitigated: N |
 | Unexpected Services Found | N |
-| Ledger Rows (untested / verified / ruled-out) | N / N / N |
+| Observation-Backed Coverage | N of M in-scope/user-added services |
+| Accepted-Gap Coverage | N of M in-scope/user-added services |
+| Ledger Rows by Status (untested / verified / ruled-out / inconclusive / deferred-accepted) | N / N / N / N / N |
 ```
 
 This summary is the **primary handoff** to Phase 3 (Prioritization). Keep values concise and machine-parseable.
@@ -357,7 +362,7 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] All exposures classified with type and raw severity
 - [ ] Exposure Registry updated in asset file (reports/assets/)
 - [ ] Unexpected services handled (included, excluded, or backtracked)
-- [ ] Observation–Hypothesis Ledger covers every in-scope service, with no blank Status and no unresolved row missing Evidence/Reason (coverage and resolution invariants satisfied, or gaps explicitly accepted)
+- [ ] Observation–Hypothesis Ledger covers every in-scope/user-added service, each with a stable Hyp ID, Service Key, and real Source Ref, no blank Status, and no row missing its required Evidence/Reason (observation-backed coverage, accepted-gap coverage, no-filler-credit, and resolution invariants satisfied — see ctem-state-protocol.instructions.md)
 - [ ] Discovery Summary written to ctem-state.md
 ```
 
