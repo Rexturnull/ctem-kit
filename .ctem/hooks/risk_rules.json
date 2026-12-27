@@ -10,7 +10,7 @@
   },
   "wrappers": ["env", "command", "nohup", "time", "timeout", "nice", "stdbuf", "xargs", "exec", "watch", "ionice"],
   "shells": ["bash", "sh", "zsh", "dash", "ksh"],
-  "system_dirs": ["/bin", "/usr/bin", "/usr/local/bin", "/opt/homebrew/bin", "/sbin", "/usr/sbin"],
+  "system_dirs": ["/bin", "/usr/bin", "/usr/local/bin", "/opt/homebrew/bin", "/sbin", "/usr/sbin", "/usr/local/sbin", "/usr/games"],
   "commands": {
     "read_only": {
       "level": 0,
@@ -174,7 +174,7 @@
   "protected_write": [".ctem/hooks/**", ".ctem/telemetry/**", ".ctem/scope.lock.json", ".github/hooks/**", ".github/agents/**", "scripts/**", ".git/**"],
   "protected_exec_prefixes": ["scripts/", ".ctem/hooks/"],
   "write_roots_extra": ["/tmp", "/private/tmp", "/var/tmp", "/dev/null", "/dev/stdout", "/dev/stderr"],
-  "sensitive_read": ["~/.ssh/**", "~/.aws/**", "~/.gnupg/**", "~/.kube/**", "~/.netrc", "~/.docker/config.json", "~/.config/gh/**", "~/.config/gcloud/**", "~/Library/Keychains/**", "/etc/shadow", "/etc/sudoers", "/etc/master.passwd", "**/.env", "**/.env.*", "**/id_rsa*", "**/id_ed25519*", "**/*.pem-private"],
+  "sensitive_read": ["~/.ssh/**", "~/.aws/**", "~/.gnupg/**", "~/.kube/**", "~/.netrc", "~/.docker/config.json", "~/.config/gh/**", "~/.config/gcloud/**", "~/Library/Keychains/**", "/etc/shadow", "/etc/sudoers", "/etc/master.passwd", "/etc/gshadow", "/proc/*/environ", "~/.bash_history", "~/.zsh_history", "**/.env", "**/.env.*", "**/id_rsa*", "**/id_ed25519*", "**/*.pem-private"],
   "dangerous_env": ["PATH", "LD_PRELOAD", "LD_LIBRARY_PATH", "IFS", "SHELL", "BASH_ENV", "ENV", "PYTHONPATH", "PYTHONSTARTUP", "NODE_OPTIONS", "PERL5OPT", "RUBYOPT"],
   "tools": {
     "allow": ["view", "rg", "grep", "glob", "web_fetch", "ask_user", "task", "read_agent", "write_agent", "list_agents", "stop_agent", "read_bash", "list_bash", "stop_bash", "report_intent", "update_todo", "sql", "skill", "session_store_sql", "tool_search_tool", "lsp", "exit_plan_mode"],
