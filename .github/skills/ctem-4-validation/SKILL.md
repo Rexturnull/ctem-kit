@@ -70,9 +70,13 @@ Before starting the Validation workflow:
 6. Read `### Discovery Summary` from `ctem-state.md` to extract:
    - Open Services Detected (for cross-checking Service Keys and scope approval)
    - Tools Used (context for what has already been scanned)
-   - Observation–Hypothesis Ledger — this is the **sole source** of exploratory VTT tasks; every row with Status `untested` or `inconclusive` becomes a candidate exploratory task citing its Hyp ID. Validation never generates an exploratory task from a generic per-service-type list; see [vtt-protocol.md](./references/vtt-protocol.md) and [validation-modules.md](./references/validation-modules.md) for the ledger-grounded initialization rules.
-7. Read the Session ID from `ctem-state.md` → `Session Info`.
-8. Read the asset file at `reports/assets/<hostname-or-ip>.md` to extract:
+7. Read the authoritative top-level `## Observation–Hypothesis Ledger` section of `ctem-state.md` (see Ledger Snapshot Authority in ctem-state-protocol.instructions.md) — **never** the embedded copy under `### Discovery Summary`, which is a read-only snapshot from when Discovery completed and may be missing rows added by any later phase. This is the **sole source** of exploratory VTT tasks; every row with Status `untested` or `inconclusive` becomes a candidate exploratory task citing its Hyp ID. Validation never generates an exploratory task from a generic per-service-type list; see [vtt-protocol.md](./references/vtt-protocol.md) and [validation-modules.md](./references/validation-modules.md) for the ledger-grounded initialization rules.
+8. **Missing-input vs. empty-queue check** (applies when Discovery and/or Prioritization status is `skipped`):
+   - If the top-level Ledger section does not exist at all, or has zero rows, AND Discovery is `skipped` → this is **missing required input**, not an empty queue: Validation has structurally nothing to explore (no observations were ever recorded). Invoke Failure Protection: `BLOCKED: Discovery was skipped and no Observation–Hypothesis Ledger exists — Validation has no observations to build exploratory tasks from. Run Discovery (even partially) or accept this is a validation pass limited to re-testing only.`
+   - If the Ledger has rows (Discovery ran) but the Prioritized Exposure List is empty because Prioritization is `skipped` → this is an **empty work queue on the exposure side only**, not missing input: proceed normally with zero exposure-root tasks and build the VTT entirely from Ledger rows (see Step 0 point 8 below). Do not block.
+   - If both are populated, proceed normally.
+9. Read the Session ID from `ctem-state.md` → `Session Info`.
+10. Read the asset file at `reports/assets/<hostname-or-ip>.md` to extract:
    - Exposure Registry (full exposure records with history)
    - Current Risk Summary (to be updated after validation)
 
@@ -92,15 +96,17 @@ Before any validation, load all upstream data and build the initial VTT.
 3. Read Scoping Summary → extract Target Host, Business Criticality, Attack Surface Boundary.
 4. Read Prioritization Summary → extract Prioritized Exposure List, Host-Level Compensating Controls.
 5. Read Discovery Summary → extract Open Services Detected.
-6. Read `reports/assets/<id>.md` → extract Exposure Registry.
-7. **Read [vtt-protocol.md](./references/vtt-protocol.md)** for VTT format rules and initialization logic.
-8. VRM initializes the VTT using the `VRM_INIT_VTT` prompt with the Prioritized Exposure List:
-   - One root task per open exposure, ordered by Adjusted Severity descending.
-   - The Observation–Hypothesis Ledger is the sole source of exploratory tasks: for every ledger row with Status `untested` or `inconclusive`, add one exploratory sub-task under the corresponding Service Key's root task, phrased as a direct test of that row's hypothesis and citing its Hyp ID — derived from what Discovery (or a prior Validation pass) actually observed, never a generic per-service template (not a blanket "try directory enumeration / credential testing / injection testing on every service" pass). Where a ledger row's service has no corresponding exposure root task yet, still add an "Explore `<Service Key>`" root task so the hypothesis gets tested.
-   - Exclude any ledger row whose Service Key corresponds to a Discovery service marked `No` or `Unexpected` unless the user has since approved it in-scope.
-   - An "Attack Path Analysis" section at the end (initially empty, populated dynamically).
-9. VGM generates the step-by-step guide for the first validation task.
-10. Present the initial VTT and first task to the user:
+6. Read the authoritative top-level Observation–Hypothesis Ledger section (not the Discovery Summary's embedded copy — see Prerequisites point 7).
+7. Apply the Prerequisites point 8 missing-input-vs-empty-queue check before proceeding.
+8. Read `reports/assets/<id>.md` → extract Exposure Registry.
+9. **Read [vtt-protocol.md](./references/vtt-protocol.md)** for VTT format rules and initialization logic.
+10. VRM initializes the VTT using the `VRM_INIT_VTT` prompt with the Prioritized Exposure List (if any — may legitimately be empty, see point 7 above):
+    - One root task per open exposure, ordered by Adjusted Severity descending.
+    - The Observation–Hypothesis Ledger is the sole source of exploratory tasks: for every ledger row with Status `untested` or `inconclusive`, add one exploratory sub-task under the corresponding Service Key's root task, phrased as a direct test of that row's hypothesis and citing its Hyp ID — derived from what Discovery (or a prior Validation pass) actually observed, never a generic per-service template (not a blanket "try directory enumeration / credential testing / injection testing on every service" pass). Where a ledger row's service has no corresponding exposure root task yet, still add an "Explore `<Service Key>`" root task so the hypothesis gets tested.
+    - Exclude any ledger row whose Service Key corresponds to a Discovery service marked `No` or `Unexpected` unless the user has since approved it in-scope.
+    - An "Attack Path Analysis" section at the end (initially empty, populated dynamically).
+11. VGM generates the step-by-step guide for the first validation task.
+12. Present the initial VTT and first task to the user:
 
 > *"Validation Testing Tree (VTT) has been initialized. This session will validate the following exposures and explore related services:"*
 >
@@ -150,7 +156,10 @@ REPEAT:
      c. If a new finding is discovered → flag as NEW FINDING with classification.
      d. If the result resolves an Observation–Hypothesis Ledger row carried over
         from Discovery → report which row, and the new Status (one of `verified`,
-        `ruled-out`, or `inconclusive` — never leave it `untested`) with Evidence/Reason.
+        `ruled-out`, `inconclusive`, or `not-executed` — the user declining the
+        specific planned command this round is `not-executed` with a Consent &
+        Acceptance Log citation, per ctem-tool-execution-protocol.instructions.md;
+        it is never left `untested`) with Evidence/Reason.
 
   3. VRM receives VPM summary and updates the VTT:
      a. Mark completed tasks.
@@ -159,7 +168,7 @@ REPEAT:
         - Major (new attack surface outside Scoping boundary) → alert user
           and instruct: *Please run:* `/ctem-flow Go back to Discovery` *to register the new attack surface.*
      c. If a new exposure is confirmed → check for attack path opportunities.
-     d. If a ledger row was resolved → update its Status and Evidence/Reason (see Step 4a);
+     d. If a ledger row was resolved → update its Status and Evidence/Reason (see Step 4a2);
         if `verified` and the finding constitutes an independently exploitable condition,
         register it via in-place registration immediately rather than waiting for Step 3.
      e. Select next task(s):
@@ -175,18 +184,31 @@ REPEAT:
      - Special callouts for new findings or attack path opportunities.
 
 UNTIL:
-  - Every Observation–Hypothesis Ledger row tied to this session's in-scope services has reached a
-    terminal Status (`verified`, `ruled-out`, `inconclusive`, `not-executed`, `deferred-accepted`, or
-    `superseded`) — not `untested` — AND every exposure derived from a now-terminal row has a
-    conclusion (`confirmed` / `false-positive` / `inconclusive`), OR
-  - User selects "done" for early exit.
+  Define the single **Resolution Set** this loop (and Step 4) is judged against — the same set used
+  everywhere in this phase, never a narrower or differently-scoped one:
+    - **E** = every row in the asset file's Exposure Registry with `Current Status` in
+      `open`, `reopened`, or `escalated` at the start of this Validation run, **regardless of
+      whether it is linked to any Ledger row** (this includes exposures carried over from a
+      prior session, or ones Prioritization scored without any corresponding hypothesis).
+    - **L** = every Observation–Hypothesis Ledger row tied to this session's in-scope or
+      user-added services.
+  The loop repeats UNTIL:
+  - Every member of **E** has a Validation Status (`confirmed` / `false-positive` / `inconclusive`)
+    AND every member of **L** has reached a terminal Status (`verified`, `ruled-out`, `inconclusive`,
+    `not-executed`, `deferred-accepted`, or `superseded` — not `untested`), OR
+  - User selects "done" for early exit (see below — early exit does not by itself satisfy the
+    Resolution Set condition; see Step 4c for what must happen before Validation can complete).
 
-  This condition is evaluated directly against ledger-row and exposure status, never as a ratio —
-  there is nothing to divide by zero: if there are zero exposures and zero non-`untested` ledger rows
-  yet to make `untested`, the "every row reached a terminal status" clause is simply satisfied once
-  the (possibly empty) set of rows is actually empty or already terminal; it is not computed as a
-  fraction of anything. A session with zero in-scope services (nothing for Discovery to have put in
-  the ledger) exits the loop immediately with no tasks ever offered.
+  This condition is evaluated directly against membership of E and L and their statuses, never as a
+  ratio — there is nothing to divide by zero: if E and L are both empty, the condition is trivially
+  satisfied (there is nothing left to resolve); it is never computed as a fraction of anything. A
+  session with zero in-scope services and zero carried-over exposures exits the loop immediately
+  with no tasks ever offered.
+
+  **Early exit ("done") leaves E and/or L only partially resolved.** This is allowed, but it does
+  not mean Validation itself may be marked `completed` yet — see Step 4c, which requires every
+  member of E and L to reach a status from the lists above (via further testing, or via an explicit,
+  separately-consented gap acceptance) before Phase Status can be set to `completed`.
 ```
 
 **Full VTT display**: Show the complete VTT only when the user requests `todo` or when major structural changes occur. Otherwise, show only the relevant changes and next task.
@@ -267,26 +289,61 @@ Write validation results to all target locations.
 - `inconclusive` exposures → keep current status, add a structured note in the asset file's Notes section using the format: `[VALIDATION: inconclusive, <Session ID>] <brief reason>`. Example: `[VALIDATION: inconclusive, S-002] Connection timeout during PoC execution, needs retry from different network position`. This structured format enables future sessions to identify and re-attempt inconclusive validations.
 - Newly discovered exposures (including chain steps registered under Step 3's gate) → add new rows with full fields.
 
-**Observation–Hypothesis Ledger (carried from Discovery):**
-- Update the Status and Evidence/Reason for every row tested this session.
-- Any row promoted to an Exposure ID records that ID in its Evidence/Reason field.
-- No row may remain `untested` when Validation completes. Every row must end this phase as `verified`, `ruled-out`, `inconclusive` (attempted, no definitive result — e.g. user declined the specific attack-class command), or `deferred-accepted` (knowingly left unresolved with a recorded `ACCEPTED (user, <timestamp>): <reason>` entry). Do not conflate these: an untouched row is not automatically `inconclusive`, and a row the user declined to test is not `deferred-accepted` unless the user explicitly signs off on leaving it unresolved.
-
 **Current Risk Summary table (immediate update):**
 - Recalculate after removing false-positives from risk computation.
 - `Overall Risk Level`: highest Adjusted Severity among all non-false-positive open exposures.
 - `Open Exposures`: recount (excluding false-positives).
 - `Trend`: compare updated Overall Risk Level against pre-validation level.
 
+#### 4a2 — Update the Observation–Hypothesis Ledger (authoritative top-level section in `ctem-state.md`)
+
+This writes to the authoritative `## Observation–Hypothesis Ledger` section of `ctem-state.md` itself
+(see Ledger Snapshot Authority in ctem-state-protocol.instructions.md) — **not** to the asset file, and
+**not** to the read-only copy embedded under `### Discovery Summary`.
+
+- Update the Status and Evidence/Reason for every row tested this session, in place, by Hyp ID.
+- Any row promoted to an Exposure ID records that ID in its Evidence/Reason field.
+- No row may remain `untested` when Validation's Phase Status is set to `completed` (see Step 4c —
+  this may require a dedicated gap-acceptance pass if the loop exited early with rows still
+  `untested`). Every row must end this phase in one of these six statuses, and they are not
+  interchangeable:
+  - `verified` — the hypothesis was tested and confirmed.
+  - `ruled-out` — the hypothesis was tested and disproved.
+  - `inconclusive` — an attempt was made (a command ran) but gave no definitive result.
+  - `not-executed` — the user declined to run the specific planned command for this row; cite the
+    Consent & Acceptance Log decline event. This is distinct from `inconclusive`: nothing was
+    attempted, so there is no ambiguous result to report, only a declined attempt.
+  - `deferred-accepted` — knowingly left unresolved with its own recorded
+    `ACCEPTED (user, <timestamp>): <reason>` consent entry, separate from any per-command
+    `not-executed` decline.
+  - `superseded` — carried forward with Carried From into a replacement row; the superseded row
+    itself is never deleted.
+  Do not conflate these: an untouched row is not automatically `inconclusive`, a row the user
+  declined to test is `not-executed` (not `inconclusive`), and a row left unresolved is not
+  `deferred-accepted` unless the user explicitly signs off on leaving it unresolved — that sign-off
+  is its own consent event, independent of any `not-executed` decline already logged for the same row.
+
 #### 4b — Write Validation Summary to `ctem-state.md`
 
-Write under `## Phase Summaries` as `### Validation Summary`. If a previous Validation Summary exists (from a backtrack), **replace** it entirely.
+Write under `## Phase Summaries` as `### Validation Summary`. If a previous Validation Summary exists (from a backtrack), **replace** it entirely. The embedded Ledger table shown in this summary (see Output format below) is a read-only snapshot taken at the moment of writing — it is never the write target; 4a2 above is.
 
 #### 4c — Update Phase Status in `ctem-state.md`
+
+**Completion gate (applies regardless of how the loop in Step 2 ended):** Validation's Phase Status
+may be set to `completed` only once every member of the Resolution Set defined in Step 2's UNTIL
+block (E = in-scope Exposure Registry entries, L = in-scope Ledger rows) has reached one of its
+respective terminal statuses. If the user exited early via "done" while E or L still has open
+members, present the remaining list and require each to be resolved one of three ways before this
+step proceeds: (1) continue testing it now, (2) mark it `not-executed` if the user declines this
+specific command, or (3) mark it `deferred-accepted` with its own independent consent event if the
+user wants to formally accept leaving it unresolved for this session. Validation's Phase Status
+stays `in_progress` (not `completed`) until this gate is satisfied; do not mark it `completed` while
+any member of E or L is still open, even if the user has stopped responding to further prompts.
 
 - Set Validation row to `completed`.
 - Fill `Key Findings Summary` and `Last Updated`.
 - Append a Transition Log entry.
+
 
 ---
 
@@ -392,7 +449,7 @@ Present this checklist to the user before finishing. Every box must be checked.
 
 - [ ] Prioritization Summary and upstream data read
 - [ ] VTT initialized and presented to user (every exploratory task cites the ledger Hyp ID it is grounded in; no task added for an unapproved or out-of-scope service)
-- [ ] All exposures validated (or marked inconclusive / user chose early-exit)
+- [ ] Every member of the Resolution Set's exposure side (E, see Step 2's UNTIL block) has a Validation Status: `confirmed`, `false-positive`, or `inconclusive` — not left in a pre-validation state
 - [ ] Newly discovered exposures registered and scored in-place (if any)
 - [ ] Every independently exploitable attack-chain step listed in an Attack Path's **`Chain` column** has its own Exposure ID (Step 3 chain-step registration gate satisfied — the `Chain` column itself never substitutes a bare narrative description for an Exposure ID; this restriction is scoped to the `Chain` column only — narrative preconditions belong in, and are expected in, the `Description` field, and are never given Exposure IDs)
 - [ ] Attack path analysis completed
