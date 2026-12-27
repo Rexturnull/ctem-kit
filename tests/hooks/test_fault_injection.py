@@ -221,8 +221,11 @@ class Policy(Base):
             self.assertEqual(out["permissionDecision"], "allow", tool)
 
     def test_f23_unknown_tool_denied_and_read_tools_checked(self):
-        self.assertEqual(self.hook("pre", {"toolCallId": "u", "toolName": "web_fetch", "toolArgs": {}, "cwd": REPO})[1]
+        self.assertEqual(self.hook("pre", {"toolCallId": "u", "toolName": "mcp_demo_tool", "toolArgs": {}, "cwd": REPO})[1]
                          ["permissionDecision"], "deny")
+        rc, out, _ = self.hook("pre", {"toolCallId": "u2", "toolName": "web_fetch", "toolArgs": {"url": "https://example.com"},
+                                       "cwd": REPO})
+        self.assertEqual(out["permissionDecision"], "allow")
         self.assertEqual(self.hook("pre", {"toolCallId": "v", "toolName": "view", "toolArgs": {"path": "~/.ssh/id_rsa"},
                                            "cwd": REPO})[1]["permissionDecision"], "deny")
         self.assertEqual(self.hook("pre", {"toolCallId": "w", "toolName": "rg",

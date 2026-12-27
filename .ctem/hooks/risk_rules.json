@@ -177,7 +177,7 @@
   "sensitive_read": ["~/.ssh/**", "~/.aws/**", "~/.gnupg/**", "~/.kube/**", "~/.netrc", "~/.docker/config.json", "~/.config/gh/**", "~/.config/gcloud/**", "~/Library/Keychains/**", "/etc/shadow", "/etc/sudoers", "/etc/master.passwd", "**/.env", "**/.env.*", "**/id_rsa*", "**/id_ed25519*", "**/*.pem-private"],
   "dangerous_env": ["PATH", "LD_PRELOAD", "LD_LIBRARY_PATH", "IFS", "SHELL", "BASH_ENV", "ENV", "PYTHONPATH", "PYTHONSTARTUP", "NODE_OPTIONS", "PERL5OPT", "RUBYOPT"],
   "tools": {
-    "allow": ["view", "rg", "grep", "glob", "ask_user", "task", "read_agent", "write_agent", "list_agents", "stop_agent", "read_bash", "list_bash", "stop_bash", "report_intent", "update_todo", "sql", "skill", "session_store_sql", "tool_search_tool", "lsp", "exit_plan_mode"],
+    "allow": ["view", "rg", "grep", "glob", "web_fetch", "ask_user", "task", "read_agent", "write_agent", "list_agents", "stop_agent", "read_bash", "list_bash", "stop_bash", "report_intent", "update_todo", "sql", "skill", "session_store_sql", "tool_search_tool", "lsp", "exit_plan_mode"],
     "write": ["apply_patch", "create", "edit", "str_replace_editor"],
     "path_read": ["view", "rg", "grep", "glob"],
     "deny_reason": "Tool not permitted in CTEM sessions (external or unclassified side effects). Use read-only tools, bash, or file edits instead."
