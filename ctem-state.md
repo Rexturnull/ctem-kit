@@ -33,6 +33,41 @@
 
 <!-- Phase summaries will be added here as each phase completes -->
 
+## Observation–Hypothesis Ledger
+
+<!-- 唯一的權威版本：每個階段都讀寫此區塊，不得只讀取某階段 Summary 內嵌的快照 -->
+<!-- 格式與規則見 .github/instructions/ctem-state-protocol.instructions.md -->
+
+### Observation–Hypothesis Ledger
+
+| Hyp ID | Service Key | Observation | Hypothesis | Status | Evidence / Reason | Source Ref | Carried From |
+|--------|-------------|-------------|------------|--------|--------------------|-------------|---------------|
+| *(empty — rows added starting in Discovery)* | | | | | | | |
+
+## Evidence Index
+
+<!-- 每筆被引用的證據一列；Source Ref 以 evidence:EV-NNN 指向此表 -->
+
+| EV-ID | Phase | Recorded By | Pointer | Recorded At |
+|-------|-------|-------------|---------|--------------|
+| *(empty — rows added as evidence is captured)* | | | | |
+
+## Session Evidence Files
+
+<!-- 僅當證據是貼上的文字而非已存檔案時才需要此表；Source Ref 以 scan:<label>#L<n> 指向此表 -->
+
+| Label | Captured At | Captured In Phase |
+|-------|-------------|--------------------|
+| *(empty — rows added when pasted evidence is received)* | | |
+
+## Consent & Acceptance Log
+
+<!-- 每筆同意、拒絕或缺口接受事件一列；ledger 的 not-executed / deferred-accepted 以 event: CE-NNN 引用此表 -->
+
+| Event ID | Type | Phase | Timestamp | Actor | Description |
+|----------|------|-------|-----------|-------|--------------|
+| *(empty — rows added as consent/acceptance events occur)* | | | | | |
+
 ## Transition Log
 
 <!-- 每次階段轉換（包含回溯）記錄在此 -->
