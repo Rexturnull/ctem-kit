@@ -56,7 +56,7 @@ During the validation loop, the user may:
 Before starting the Validation workflow:
 
 1. Read `ctem-state.md` from the project root.
-2. Confirm that Prioritization status is `completed` in the Phase Status table. If not → **STOP** and report: *"Prioritization must be completed before Validation can begin."*
+2. Confirm that Prioritization status is `completed` or `skipped` in the Phase Status table (see Phase Skip / Override Policy in ctem-state-protocol.instructions.md). If neither → **STOP** and report: *"Prioritization must be completed or explicitly skipped before Validation can begin."*
 3. Set Validation status to `in_progress` in the Phase Status table.
 4. Read `### Scoping Summary` from `ctem-state.md` to extract:
    - Target Host / Hostname (validation target)
@@ -87,7 +87,7 @@ Before any validation, load all upstream data and build the initial VTT.
 **You MUST read [validation-modules.md](./references/validation-modules.md) before starting this step.** It contains the complete three-module prompt definitions and collaboration protocol.
 
 **Actions:**
-1. Read `ctem-state.md` → confirm Prioritization status `completed`.
+1. Read `ctem-state.md` → confirm Prioritization status `completed` or `skipped`.
 2. Set Validation status to `in_progress`.
 3. Read Scoping Summary → extract Target Host, Business Criticality, Attack Surface Boundary.
 4. Read Prioritization Summary → extract Prioritized Exposure List, Host-Level Compensating Controls.
@@ -175,8 +175,18 @@ REPEAT:
      - Special callouts for new findings or attack path opportunities.
 
 UNTIL:
-  - All exposures have a conclusion (confirmed / false-positive / inconclusive), OR
+  - Every Observation–Hypothesis Ledger row tied to this session's in-scope services has reached a
+    terminal Status (`verified`, `ruled-out`, `inconclusive`, `not-executed`, `deferred-accepted`, or
+    `superseded`) — not `untested` — AND every exposure derived from a now-terminal row has a
+    conclusion (`confirmed` / `false-positive` / `inconclusive`), OR
   - User selects "done" for early exit.
+
+  This condition is evaluated directly against ledger-row and exposure status, never as a ratio —
+  there is nothing to divide by zero: if there are zero exposures and zero non-`untested` ledger rows
+  yet to make `untested`, the "every row reached a terminal status" clause is simply satisfied once
+  the (possibly empty) set of rows is actually empty or already terminal; it is not computed as a
+  fraction of anything. A session with zero in-scope services (nothing for Discovery to have put in
+  the ledger) exits the loop immediately with no tasks ever offered.
 ```
 
 **Full VTT display**: Show the complete VTT only when the user requests `todo` or when major structural changes occur. Otherwise, show only the relevant changes and next task.
@@ -386,7 +396,7 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] Newly discovered exposures registered and scored in-place (if any)
 - [ ] Every independently exploitable attack-chain step has its own Exposure ID (Step 3 chain-step registration gate satisfied — no chain step exists only as narrative prose; narrative preconditions are labeled as such, not given Exposure IDs)
 - [ ] Attack path analysis completed
-- [ ] Every Observation–Hypothesis Ledger row is resolved: Status is `verified`, `ruled-out`, `inconclusive`, or `deferred-accepted` for every row — not just the rows that became registered exposures, and no row remains `untested`
+- [ ] Every Observation–Hypothesis Ledger row is resolved: Status is `verified`, `ruled-out`, `inconclusive`, `not-executed`, `deferred-accepted`, or `superseded` for every row — not just the rows that became registered exposures, and no row remains `untested`
 - [ ] Asset Profile Exposure Registry and Current Risk Summary updated (reports/assets/)
 - [ ] Validation Summary written to ctem-state.md
 ```
@@ -395,7 +405,10 @@ Once all items are satisfied:
 
 1. Update `ctem-state.md`: set the Validation row in **Phase Status** to `completed` and fill the `Key Findings Summary` and `Last Updated` columns. Validation may only be marked `completed` once every ledger row is resolved per the item above — this is a completion condition independent of, and in addition to, exposure validation status.
 2. Append a Transition Log entry.
-3. **Revalidation check**: this check considers both registered exposures and ledger rows, not exposures alone. If the ratio of `inconclusive` to total validated exposures is ≥ 50%, or if there are `inconclusive` exposures with high/critical adjusted severity, or if any Observation–Hypothesis Ledger row is `inconclusive` for a service tied to a high/critical exposure, suggest revalidation before proceeding:
+3. **Revalidation check** (two independent triggers; a zero count on either side simply means that trigger does not fire — never compute a 0/0 ratio):
+   - **Exposure-side trigger**: only evaluated if **total validated exposures > 0**. If the ratio of `inconclusive` to total validated exposures is ≥ 50%, or if there are `inconclusive` exposures with high/critical adjusted severity, this trigger fires.
+   - **Ledger-side trigger**: evaluated independently of exposure counts, including when there are zero registered exposures. If any Observation–Hypothesis Ledger row is `inconclusive` for a service tied to a high/critical exposure, or if any ledger row is `inconclusive` with no corresponding exposure yet (e.g. a service-level hypothesis that never resolved to a confirmed or false-positive exposure), this trigger fires.
+   - If either trigger fires, suggest revalidation before proceeding:
    > *"There are X inconclusive exposures and Y inconclusive ledger hypotheses (including N high/critical). Consider running:*
    > `/ctem-flow Run Validation again`
    > *to retry with adjusted approaches, or proceed to Mobilization if acceptable."*
