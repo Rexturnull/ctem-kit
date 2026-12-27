@@ -191,12 +191,14 @@ The user can modify the Exploitability classification or controls mapping for in
 
 **Rationale field**: Every exposure must have a Rationale recording the adjustment derivation, e.g.: `Base=high, +1 confirmed-in-wild, -1 WAF, net 0 → Adjusted high`
 
-**Business Justification field**: Every exposure that undergoes adjustment (Raw ≠ Adjusted) must also have a one-sentence business justification that:
+**Business Justification field**: Every exposure — not only those that undergo adjustment — must have a one-sentence business justification that:
 1. References the impacted CIA dimension (e.g., "Impacts Confidentiality")
-2. Connects to the specific business context (e.g., "This service hosts customer data")
+2. Connects to the specific business context from Scoping (e.g., "This service hosts customer data") rather than a generic restatement of severity
 3. Where applicable, states relative priority reasoning (e.g., "Prioritized over EXP-003 as it is directly internet-facing")
 
-Exposures with no adjustment (Raw = Adjusted) may have a brief justification or "No adjustment needed."
+For exposures with no adjustment (Raw = Adjusted), the justification still must satisfy points 1–2 above — do not substitute a placeholder such as "No adjustment needed" for the justification; that phrase describes the adjustment, not the business impact, and leaves the field without an actual justification.
+
+**Anti-template-repetition rule**: Do not reuse the same or near-identical justification sentence (only the exposure ID or service name swapped) across two or more exposures in the same session. Each justification must reference something specific to that exposure's business context, affected asset, or relative ranking — if two exposures genuinely share the same business rationale (e.g., both on the same CIA dimension and asset), say so explicitly and explain why (e.g., "Same Confidentiality impact as EXP-001 — both expose the same customer database") rather than writing two separately-worded but substantively identical sentences. If a justification cannot be made specific because Scoping provided too little business context, say so plainly (e.g., "No business-context detail available for this service in Scoping; impact assessed on CIA dimension alone") rather than writing a generic filler sentence.
 
 Example: `Impacts Integrity — anonymous write access can tamper shared files; prioritized over EXP-005 as this service has no ACL protection`
 
@@ -360,6 +362,7 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] Compensating controls inventoried (host-level controls checklist)
 - [ ] Exploitability classified for each exposure (user confirmed)
 - [ ] Contextual adjustments applied, final Adjusted Severity determined (user confirmed)
+- [ ] Every exposure has a specific, non-template Business Justification (not just adjusted ones; no near-duplicate justification text reused across exposures)
 - [ ] Cross-session risk comparison completed (or confirmed as first session)
 - [ ] Asset Profile Adjusted Severity and Current Risk Summary updated (reports/assets/)
 - [ ] Prioritization Summary written to ctem-state.md
