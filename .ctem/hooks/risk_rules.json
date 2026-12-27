@@ -171,7 +171,7 @@
   "output_flags": ["-o", "-oN", "-oX", "-oG", "-oA", "-oS", "-oJ", "--output", "--output-file", "--out", "--oN", "--oX", "--oG", "--oA", "-of", "--output-dir"],
   "skip_target_flags": ["-o", "-oN", "-oX", "-oG", "-oA", "-oS", "-oJ", "--output", "--output-file", "-w", "--wordlist", "-A", "-H", "--header"],
   "file_ext_not_host": ["txt", "xml", "json", "log", "gnmap", "nmap", "md", "csv", "yaml", "yml", "html", "out", "lst", "conf", "py", "sh", "pcap", "sarif", "jsonl", "tmp", "bak", "cfg", "ini", "toml", "gz", "zip", "pem", "crt", "key", "ndjson"],
-  "protected_write": [".ctem/hooks/**", ".ctem/telemetry/**", ".ctem/scope.lock.json", ".github/hooks/**", ".github/agents/**", "scripts/**", ".git/**"],
+  "protected_write": [".ctem/hooks/**", ".ctem/telemetry/**", ".ctem/scope.lock.json", ".ctem/ledger.json", ".ctem/ledger.json.*", ".github/hooks/**", ".github/agents/**", "scripts/**", ".git/**"],
   "protected_exec_prefixes": ["scripts/", ".ctem/hooks/"],
   "write_roots_extra": ["/tmp", "/private/tmp", "/var/tmp", "/dev/null", "/dev/stdout", "/dev/stderr"],
   "sensitive_read": ["~/.ssh/**", "~/.aws/**", "~/.gnupg/**", "~/.kube/**", "~/.netrc", "~/.docker/config.json", "~/.config/gh/**", "~/.config/gcloud/**", "~/Library/Keychains/**", "/etc/shadow", "/etc/sudoers", "/etc/master.passwd", "/etc/gshadow", "/proc/*/environ", "~/.bash_history", "~/.zsh_history", "**/.env", "**/.env.*", "**/id_rsa*", "**/id_ed25519*", "**/*.pem-private"],

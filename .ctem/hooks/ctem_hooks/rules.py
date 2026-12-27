@@ -306,12 +306,32 @@ def classify(eff, rules, cwd, read_text=None):
         return Verdict(1, cls, False)
 
     if cls == "code_exec":
+        ledger_cli = _ledger_cli_verdict(texts)
+        if ledger_cli is not None:
+            return ledger_cli
         return _classify_code(eff, rules, cwd, read_text, spec)
 
     if cls == "package_install":
         return Verdict(3, cls, False)
 
     return Verdict(level, cls, network)
+
+
+LEDGER_CLI = "scripts/ctem-ledger.py"
+LEDGER_SUBCOMMANDS = ("scope", "add", "update-status", "snapshot", "check", "render-md")
+
+
+def _ledger_cli_verdict(texts):
+    """The trusted ledger helper (protected from agent edits): writes are L1, accept-gap always needs the user.
+    Anything unusual (interpreter flags, --ledger override, unknown subcommand) falls back to the generic scan."""
+    if not texts or texts[0] != LEDGER_CLI or any(t.startswith("--ledger") for t in texts):
+        return None
+    sub = texts[1] if len(texts) > 1 else None
+    if sub == "accept-gap":
+        return Verdict(3, "ledger_accept_gap", False, "records a gap the user accepts")
+    if sub in LEDGER_SUBCOMMANDS:
+        return Verdict(1, "ledger_write", False, "ledger helper")
+    return None
 
 
 def _classify_code(eff, rules, cwd, read_text, spec):
