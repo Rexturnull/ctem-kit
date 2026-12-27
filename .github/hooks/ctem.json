@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "start"], "timeoutSec": 5 }],
+    "sessionEnd": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "end"], "timeoutSec": 5 }],
+    "userPromptSubmitted": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "prompt"], "timeoutSec": 5 }],
+    "preToolUse": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "pre"], "timeoutSec": 5 }],
+    "permissionRequest": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "perm"], "timeoutSec": 5 }],
+    "postToolUse": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "post"], "timeoutSec": 5 }],
+    "postToolUseFailure": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "postfail"], "timeoutSec": 5 }],
+    "agentStop": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "stop"], "timeoutSec": 5 }],
+    "subagentStart": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "substart"], "timeoutSec": 5 }],
+    "subagentStop": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "substop"], "timeoutSec": 5 }],
+    "notification": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "notify"], "timeoutSec": 5 }]
+  }
+}

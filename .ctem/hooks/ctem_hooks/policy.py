@@ -233,3 +233,19 @@ def _check_paths(e, cwd, rules):
         if w.dynamic:
             raise Deny("write target is built dynamically and cannot be verified", 4, "unparseable")
         paths.check_write(w.text, cwd, rules, e.name)
+
+
+def touches_state_file(payload):
+    """True when a completed tool call may have changed ctem-state.md (used by postToolUse)."""
+    tool = payload.get("toolName") or ""
+    args = normalize_args(payload)
+    if tool == "apply_patch":
+        text = args if isinstance(args, str) else (args or {}).get("patch") or (args or {}).get("input") or ""
+        return any(os.path.basename(p) == "ctem-state.md" for _op, p in paths.patch_paths(text if isinstance(text, str) else ""))
+    if isinstance(args, dict):
+        if tool in ("create", "edit", "str_replace_editor"):
+            return os.path.basename(str(args.get("path") or args.get("file_path") or "")) == "ctem-state.md"
+        if tool == "bash":
+            cmd = args.get("command") or ""
+            return "ctem-state.md" in cmd and any(tok in cmd for tok in (">", "tee", "sed -i", "mv ", "cp "))
+    return False
