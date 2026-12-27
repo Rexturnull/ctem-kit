@@ -41,9 +41,10 @@ class Base(unittest.TestCase):
 
     def env(self, **extra):
         e = dict(os.environ, CTEM_RUN_DIR=self.run_dir, CTEM_SCOPE_LOCK=self.lock, CTEM_REPO_ROOT=REPO,
-                 COPILOT_HOME=self.home, CTEM_STATE_FILE=self.state)
+                 COPILOT_HOME=self.home, CTEM_STATE_FILE=self.state, CTEM_HOOKS="1")
         e.pop("COPILOT_ALLOW_ALL", None)
         e.update(extra)
+        e = {k: v for k, v in e.items() if not (k == "CTEM_HOOKS" and v == "")}
         return e
 
     def hook(self, event, payload, stdin=None, **env):
@@ -265,6 +266,48 @@ class Merge(Base):
                             "--session", "s1"], capture_output=True, text=True, env=self.env())
         self.assertEqual(p.returncode, 1, p.stderr)
         self.assertIn("executed_despite_deny", p.stdout)
+
+
+class Launcher(Base):
+    def test_f29_unset_ctem_hooks_gives_no_decision_and_no_record(self):
+        for event in ("pre", "perm", "post", "stop"):
+            p = subprocess.run([sys.executable, HOOK, event], input=json.dumps(
+                {"toolName": "bash", "toolArgs": {"command": "rm -rf x"}, "toolCallId": "z"}),
+                capture_output=True, text=True, env=self.env(CTEM_HOOKS=""), timeout=30)
+            self.assertEqual((p.returncode, p.stdout.strip()), (0, ""), event)
+        self.assertEqual(self.events(), [])
+
+    def test_f30_selfcheck_requires_ctem_hooks_and_pinned_effort(self):
+        def run(**kw):
+            return subprocess.run([sys.executable, HOOK, "--selfcheck"], capture_output=True, text=True,
+                                  env=self.env(**kw)).returncode
+        self.assertEqual(run(CTEM_HOOKS=""), 1)
+        self.assertEqual(run(CTEM_MODEL="m", CTEM_EFFORT="medium"), 0)
+        self.assertEqual(run(CTEM_MODEL="m", CTEM_EFFORT="turbo"), 1)
+
+    def test_f31_session_header_records_model_and_effort(self):
+        p = subprocess.run([sys.executable, HOOK, "--header"], capture_output=True, text=True,
+                           env=self.env(CTEM_MODEL="gpt-5.4", CTEM_EFFORT="medium"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        h = [e for e in self.events() if e["event"] == "session_header"][0]
+        self.assertEqual((h["model"], h["reasoningEffort"]), ("gpt-5.4", "medium"))
+
+    def test_f32_launcher_refuses_unpinnable_or_unsafe_setup(self):
+        launcher = os.path.join(REPO, "scripts", "ctem-copilot.sh")
+        fake = os.path.join(self.tmp, "bin")
+        os.makedirs(fake)
+        with open(os.path.join(fake, "copilot"), "w") as f:
+            f.write("#!/bin/sh\necho 'usage: copilot --model <m>'\n")
+        os.chmod(os.path.join(fake, "copilot"), 0o755)
+        env = self.env(PATH=fake + os.pathsep + os.environ["PATH"])
+        for extra, kw in (([], {}), ([], {"CTEM_EFFORT": "turbo"}), (["--reasoning-effort", "low"], {}),
+                          ([], {"COPILOT_ALLOW_ALL": "1"})):
+            e = dict(env, **kw)
+            p = subprocess.run(["bash", launcher] + extra, capture_output=True, text=True, env=e, timeout=60)
+            self.assertNotEqual(p.returncode, 0, (extra, kw))
+        # the fake build has no --reasoning-effort flag: the refusal must name it
+        p = subprocess.run(["bash", launcher], capture_output=True, text=True, env=env, timeout=60)
+        self.assertIn("reasoning-effort", p.stderr)
 
 
 class Skeletons(Base):
