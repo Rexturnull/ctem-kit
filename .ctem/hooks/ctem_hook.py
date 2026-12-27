@@ -48,6 +48,8 @@ def main(argv):
     fail_code = 2 if event in handlers.FAIL_CLOSED else 1
     try:
         raw = sys.stdin.read()
+        if not raw.strip() and event in handlers.FAIL_CLOSED:
+            raise ValueError("empty payload")
         payload = json.loads(raw) if raw.strip() else {}
         if not isinstance(payload, dict):
             raise ValueError("payload is not an object")
