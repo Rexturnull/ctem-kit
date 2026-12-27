@@ -38,7 +38,7 @@ Use a **hybrid** approach:
 Before starting the Prioritization workflow:
 
 1. Read `ctem-state.md` from the project root.
-2. Confirm that Discovery status is `completed` in the Phase Status table. If not → **STOP** and report: *"Discovery must be completed before Prioritization can begin."*
+2. Confirm that Discovery status is `completed` or `skipped` in the Phase Status table (see Phase Skip / Override Policy in ctem-state-protocol.instructions.md). If neither → **STOP** and report: *"Discovery must be completed or explicitly skipped before Prioritization can begin."*
 3. Set Prioritization status to `in_progress` in the Phase Status table.
 4. Read `### Scoping Summary` from `ctem-state.md` to extract:
    - Business Criticality (core input for the risk matrix)
@@ -70,7 +70,7 @@ If the Exposure Registry in the asset file has **no `Adjusted Severity` values**
 Before any assessment, load all upstream data and present a summary to the user.
 
 **Actions:**
-1. Read `ctem-state.md` → confirm Discovery status `completed`.
+1. Read `ctem-state.md` → confirm Discovery status `completed` or `skipped`.
 2. Set Prioritization status to `in_progress`.
 3. Read Scoping Summary → extract Business Criticality, Business Function, Regulatory Context.
 4. Read Discovery Summary → extract Exposures Found table.

@@ -40,7 +40,7 @@ Use a **hybrid** approach:
 Before starting the Mobilization workflow:
 
 1. Read `ctem-state.md` from the project root.
-2. Confirm that Validation status is `completed` in the Phase Status table. If not → **STOP** and report: *"Validation must be completed before Mobilization can begin."*
+2. Confirm that Validation status is `completed` or `skipped` in the Phase Status table (see Phase Skip / Override Policy in ctem-state-protocol.instructions.md). If neither → **STOP** and report: *"Validation must be completed or explicitly skipped before Mobilization can begin."*
 3. Set Mobilization status to `in_progress` in the Phase Status table.
 4. Read `### Scoping Summary` from `ctem-state.md` to extract:
    - Target Host / Hostname (remediation target)
@@ -101,7 +101,7 @@ Load all upstream data and build the remediation queue.
 **You MUST read [remediation-sla.md](./references/remediation-sla.md) before proceeding.** It contains the SLA default table, override rules, deadline calculation logic, and effort level definitions.
 
 **Actions:**
-1. Read `ctem-state.md` → confirm Validation status `completed`.
+1. Read `ctem-state.md` → confirm Validation status `completed` or `skipped`.
 2. Set Mobilization status to `in_progress`.
 3. Read all Phase Summaries (Scoping, Discovery, Prioritization, Validation).
 4. Read `reports/assets/<id>.md` → extract Exposure Registry, Remediation History, Current Risk Summary.
