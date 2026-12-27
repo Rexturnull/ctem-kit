@@ -18,7 +18,7 @@ Phase skills instruct the user to run external tools (nmap, nuclei, nessus, etc.
 1. Read `ctem-state.md` BEFORE every response.
 2. Follow `ctem-state-protocol.instructions.md` for all state file operations.
 3. Default phase order: Scoping → Discovery → Prioritization → Validation → Mobilization.
-4. Manual overrides and backtracks are allowed but MUST be recorded with a reason.
+4. Manual overrides and backtracks are allowed but MUST be recorded with a reason, and every `manual-override` request MUST be handled per the shared **Phase Skip / Override Policy** in `ctem-state-protocol.instructions.md` — it defines exactly what an override may and may not relax (e.g. Scoping's core fields are never skippable) and is binding here without restatement.
 5. Every phase transition MUST update `ctem-state.md`:
    - `Session Info` → `Current Phase`
    - `Phase Status` → corresponding row
@@ -80,7 +80,7 @@ When starting a new session (after passing Session Start Protection):
    d. Validation inconclusive → recommend rerun **Validation** (max 2 retries; count entries in Backtrack History where `To Phase` = Validation to determine current retry count)
    e. No new findings, results conclusive → proceed to next phase
 5. Produce ONE clear recommendation (not multiple competing suggestions).
-6. If user explicitly requests override or backtrack, comply and record the reason.
+6. If user explicitly requests override or backtrack, apply the Phase Skip / Override Policy (`ctem-state-protocol.instructions.md`) and record the reason in the Transition Log with `TYPE: override`.
 
 # Interaction Protocol
 
