@@ -92,7 +92,7 @@ Read [tool-commands.md](./references/tool-commands.md) now.
 
 Check whether the user has already pasted scan output (nmap, etc.) in their message:
 
-- **No scan output present**: Output the following commands verbatim and instruct the user to run them, then paste the results back before continuing. Do NOT proceed to Step 2 until output is received.
+- **No scan output present**: Output the following commands verbatim. These are read-only, scan-class commands — obtain consent per `ctem-tool-execution-protocol.instructions.md` and, once granted, execute them directly and parse the output automatically; if the user prefers to run them manually, instruct them to paste the results back before continuing. Do NOT proceed to Step 2 until output is available.
 
   ```bash
   # OS detection + top-1000 port scan
@@ -163,6 +163,9 @@ After all steps are complete, write the following table into `ctem-state.md` as 
 | Role / Service | <role> |
 | Business Function | <business process supported> |
 | Regulatory Context | <applicable regulations or "N/A"> |
+| Confidentiality Rating | <low/moderate/high> |
+| Integrity Rating | <low/moderate/high> |
+| Availability Rating | <low/moderate/high> |
 | Business Criticality | <critical/high/moderate/low> |
 | Attack Surface Boundary | <boundary description> |
 | In-Scope Services | <ports and protocols> |
@@ -172,6 +175,8 @@ After all steps are complete, write the following table into `ctem-state.md` as 
 ```
 
 This summary is the **primary handoff** to Phase 2 (Discovery). Keep values concise and machine-parseable where possible.
+
+The Confidentiality / Integrity / Availability Rating values must match the per-dimension ratings already derived in Step 3 (see `business-criticality-matrix.md`) and recorded in the asset file's `## Notes` HTML comment — do not re-derive or restate them differently here. Use the `N/A (<reason>)` form (see `ctem-state-protocol.instructions.md` § Field Completion Policy) only if a dimension was genuinely not assessable this session; do not leave any of the three ratings blank.
 
 ---
 
@@ -186,7 +191,7 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] Target host identified (IP / Hostname)
 - [ ] OS / Platform confirmed
 - [ ] Role / Service defined
-- [ ] Business Criticality assessed (CIA triad)
+- [ ] Business Criticality assessed (CIA triad; C/I/A ratings recorded individually in Scoping Summary, not only the aggregate level)
 - [ ] Attack surface boundary defined (In-Scope Services must list at least one port/protocol; Out-of-Scope documented)
 - [ ] Asset profile created or updated (reports/assets/)
 - [ ] Scoping Summary written to ctem-state.md
