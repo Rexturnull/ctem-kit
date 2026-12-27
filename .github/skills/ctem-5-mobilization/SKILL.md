@@ -105,13 +105,16 @@ Load all upstream data and build the remediation queue.
 1. Read `ctem-state.md` → confirm Validation status `completed` or `skipped`.
 2. Set Mobilization status to `in_progress`.
 3. Read all Phase Summaries (Scoping, Discovery, Prioritization, Validation).
-4. Read `reports/assets/<id>.md` → extract Exposure Registry, Remediation History, Current Risk Summary.
-5. Build the remediation queue:
+4. **Missing-input vs. empty-queue check**: Mobilization's Remediation Coverage rules (above) require a Validation Status on each exposure — this only exists if Validation actually ran.
+   - If Validation's Phase Status is `skipped` → this is **missing required input**, not an empty queue: there is no Validation Status to build a queue from at all. Invoke Failure Protection: `BLOCKED: Validation was skipped — Mobilization cannot build a remediation queue without Validation Status (confirmed/false-positive/inconclusive) on each exposure. Run Validation (even a reduced pass) or explicitly accept that Mobilization is limited to processing pre-existing deferred-accepted gaps and prior pending-verification items only.`
+   - If Validation ran (`completed`) but every exposure resolved to `false-positive` → this is an **empty work queue**, not missing input: proceed normally to action 7's zero-queue handling below.
+5. Read `reports/assets/<id>.md` → extract Exposure Registry, Remediation History, Current Risk Summary.
+6. Build the remediation queue:
    - All exposures with Validation Status `confirmed` → Remediation Action queue
    - All exposures with Validation Status `inconclusive` → Investigation Action queue
-6. **Returning-session check**: if Remediation History has `pending-verification` entries → alert user.
-7. **Zero-queue check**: if queue is empty (all exposures were false-positives) → skip Steps 1–5, write an empty Mobilization Summary noting "No remediation actions required — all exposures were false-positives", proceed to Step 6. Inform user: *"No remediation actions needed. All validated exposures were false-positives."*
-8. Present queue summary:
+7. **Returning-session check**: if Remediation History has `pending-verification` entries → alert user.
+8. **Zero-queue check**: if queue is empty (all exposures were false-positives) → skip Steps 1–5, write an empty Mobilization Summary noting "No remediation actions required — all exposures were false-positives", proceed to Step 6. Inform user: *"No remediation actions needed. All validated exposures were false-positives."*
+9. Present queue summary:
 
 > *"This Mobilization session will address the following exposures:"*
 >
@@ -291,6 +294,16 @@ Regulatory Context does **not** alter SLA defaults — it provides additional co
 
 ### Step 5 — In-Session Quick-Fix Verification (Optional)
 
+**This step touches four distinct, separately-governed concerns — they are never conflated:**
+
+| Concern | Where it's decided | Depends on the others? |
+|---------|--------------------|-----------------------|
+| **Fix-check itself** (did the applied fix actually work?) | This step, per-action, user-triggered | No — runs independently any time the user reports a fix |
+| **Mobilization phase completion** (6c) | Whole-phase gate: Phase Status → `completed` | Never depends on ledger resolution — a `untested` row this step appends does not block it |
+| **Snapshot versioning** (the Ledger subsection under Mobilization Summary) | Read-only copy taken at the moment of 6c's phase completion | Depends on phase completion timing only, not on fix-check outcomes individually |
+| **Gap acceptance** (`deferred-accepted` on a new row this step appends) | Its own explicit, separately-logged consent event | Only happens if the user affirmatively declines to pursue the new observation — never a default |
+
+
 Provide verification for fixes the user applies during the session.
 
 **This is NOT a mandatory step in the workflow.** It is a user-triggered interactive loop. The default recommendation for all actions is `planned` — the user explicitly triggers verification by reporting a fix has been applied.
@@ -326,10 +339,18 @@ REPEAT (user-triggered):
        matching Service Key, the observation actually seen, a hypothesis derived from
        it, and a Source Ref (`evidence:EV-NNN` or `scan:<label>#L<n>`) per
        ctem-state-protocol.instructions.md. Mobilization is never required to resolve
-       this new row itself — leave it `untested` (or `deferred-accepted` if the user
-       declines to pursue it now) for a future Validation pass; Mobilization's own
-       completion never depends on ledger resolution (see Phase-Specific Completion
-       Conditions in the protocol).
+       this new row itself; leave it `untested` by default — this in-session fix-check
+       is a separate concern from Mobilization's own phase completion (see Phase-Specific
+       Completion Conditions in the protocol: Mobilization's own completion never depends
+       on ledger resolution) and from snapshot versioning (see 6c below). Only mark the
+       new row `deferred-accepted` if the user takes the **separate, explicit action** of
+       declining to pursue it this session — this is its own consent event (gap
+       acceptance always needs its own independent consent, distinct from any consent
+       already given for the verification command itself), recorded as a `gap-accepted`-
+       type row in `## Consent & Acceptance Log` and cited in the Ledger row's
+       Evidence/Reason exactly as Discovery's own gap-acceptance flow requires. A row
+       left `untested` because the user simply didn't address it yet is not the same as
+       one the user affirmatively accepted as a gap.
 
   5. If status changed → update Asset Profile immediately.
 
