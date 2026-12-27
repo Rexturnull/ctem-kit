@@ -36,6 +36,9 @@ def main(argv):
     if len(argv) > 1 and argv[1] == "--selfcheck":
         from ctem_hooks import selfcheck
         return selfcheck.run(require_scope="--require-scope" in argv)
+    # Only sessions started by scripts/ctem-copilot.sh are guarded; others fall through to normal CLI permissions.
+    if os.environ.get("CTEM_HOOKS") != "1":
+        return 0
     event = argv[1] if len(argv) > 1 else ""
     from ctem_hooks import handlers
     fn = handlers.HANDLERS.get(event)
