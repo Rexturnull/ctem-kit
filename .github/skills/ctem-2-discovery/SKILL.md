@@ -95,10 +95,10 @@ Read the Scoping Summary to build a tailored scan plan:
 5. **Web role**: if the host's Role/Service involves web serving, recommend Nuclei web-specific templates.
 6. **Output format guidance**: suggest output flags that produce parseable results (e.g., `nmap -oN`, `nuclei -jsonl`).
 
-Output the commands verbatim (with the target IP and port list filled in from Scoping Summary) and tell the user:
-> *"Please run these scans and share the results — paste the output or provide the file path. You can run all of them or just the ones available to you. If you have results from other tools, share those too and I'll process them as manual findings."*
+Output the commands verbatim (with the target IP and port list filled in from Scoping Summary). These are scan-class commands — read [ctem-tool-execution-protocol.instructions.md](../../instructions/ctem-tool-execution-protocol.instructions.md) and offer batch consent to run them directly, auto-parsing the results; if the user prefers, they may instead run them manually and paste back results or a file path. Tell the user:
+> *"I can run these scans directly and parse the results automatically, or you can run them yourself and share the output — paste it or provide the file path. You can approve all of them, approve only some, or run them yourself. If you have results from other tools, share those too and I'll process them as manual findings."*
 
-**WAIT** for the user to provide results before proceeding to Step 1.
+**WAIT** for either consent-to-execute or pasted results before proceeding to Step 1.
 
 The user may:
 - Run all recommended scans → proceed normally
@@ -204,6 +204,24 @@ When the user describes a finding in natural language:
 3. Ask for estimated severity (or a CVE number to derive it).
 4. If the user provides a CVE, use its CVSS score for raw severity.
 
+### Step 2.5 — Observation–Hypothesis Ledger
+
+**You MUST read the "Observation–Hypothesis Ledger" section of [ctem-state-protocol.instructions.md](../../instructions/ctem-state-protocol.instructions.md) before starting this step.** It defines the required schema and the two machine-checkable invariants (coverage and resolution).
+
+Work the way a real attacker works, not the way a fixed checklist works: for **every** in-scope service in the Open Services Detected table (Step 1), re-read what the scan output actually showed for that service — the banner, the version string, any auth prompt, any response headers, any exposed config/path, any unusual or undocumented behavior — and reason forward from those specific observations, not from the service's category in the abstract.
+
+**For each service:**
+1. Identify every distinct observation in the scan output that could be security-relevant (not just "it's running" — the actual detail: e.g. a specific banner string, a non-standard response, a reachable endpoint, an auth mechanism's behavior).
+2. For each observation, derive one or more hypotheses about what it might mean if an attacker pursued it. A hypothesis must be a testable claim, not a restatement of the observation. Optionally tag it with a MITRE ATT&CK technique ID or PTES phase if one clearly fits — do not force a tag that doesn't fit.
+3. Set an initial Status:
+   - `verified` or `ruled-out` only if the scan output itself already contains enough evidence to resolve it (rare at this stage — most hypotheses require active testing, which is Validation's job).
+   - `untested` otherwise (the normal case). State a brief reason if useful (e.g., "requires active auth attempt, deferred to Validation").
+4. Write the ledger as `#### Observation–Hypothesis Ledger` under the Discovery Summary, using the schema from the protocol.
+5. Apply the **Coverage invariant**: if a service has no observation worth turning into a hypothesis (e.g. a closed-looking service with no distinguishing detail at all), still add one row stating that explicitly (e.g. Observation: "no version, banner, or behavior beyond port state observed"; Hypothesis: "insufficient data this session to hypothesize further"; Status: `untested`; Reason: "re-scan with service-specific detection may surface more detail"). A service may **not** be silently absent from the ledger.
+6. If, after this exercise, a service genuinely has no scan-class technique available to produce any observation (e.g. the available tools have no module for that protocol), record that under `Scan Coverage Gaps` in the Discovery Summary and ask the user whether to accept the gap or add a tool/technique before completing Discovery — this is the same escalation used for unexpected services, just triggered by a different cause.
+
+This ledger is not exhaustive on its own — Validation will test the `untested` rows and may derive further hypotheses as testing surfaces new observations. Discovery's job is to make sure every observed service has started that chain, not to finish it.
+
 ### Step 3 — Exposure Consolidation & Registration
 
 Deduplicate findings, compare against historical records, assign IDs, and write to persistent storage.
@@ -274,7 +292,7 @@ Do **not** update `Current Risk Summary` — that is Prioritization's responsibi
 
 #### 3e — Write Discovery Summary
 
-Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discovery Summary`. If a previous Discovery Summary exists (from a backtrack), **replace** it entirely.
+Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discovery Summary`. If a previous Discovery Summary exists (from a backtrack), **replace** it entirely. Include the Observation–Hypothesis Ledger from Step 2.5 as part of this same summary — it is not a separate write target.
 
 ---
 
@@ -285,7 +303,7 @@ Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discov
 
 **Scan Date**: <ISO 8601 date>
 **Tools Used**: <tool names and versions>
-**Input Method**: <paste / file / mixed>
+**Input Method**: <paste / file / mixed / agent-executed (see tool-execution-protocol)>
 
 #### Open Services Detected
 
@@ -302,6 +320,14 @@ Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discov
 | 1 | EXP-001 | Apache Path Traversal | vulnerability | high | CVE-2021-41773 | HTTP/80 | nuclei | new |
 | 2 | EXP-002 | SSH Weak Ciphers | misconfiguration | medium | — | SSH/22 | nmap-script | new |
 
+#### Observation–Hypothesis Ledger
+
+<ledger table per the schema in ctem-state-protocol.instructions.md — one or more rows per in-scope service, covering every row in Open Services Detected above>
+
+#### Scan Coverage Gaps
+
+<list any in-scope service with no observation/hypothesis this session, and whether the user accepted the gap — or state "None">
+
 #### Summary Statistics
 
 | Metric | Value |
@@ -310,6 +336,7 @@ Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discov
 | By Severity | critical: N, high: N, medium: N, low: N, info: N |
 | By Status | new: N, known: N, escalated: N, reopened: N, mitigated: N |
 | Unexpected Services Found | N |
+| Ledger Rows (untested / verified / ruled-out) | N / N / N |
 ```
 
 This summary is the **primary handoff** to Phase 3 (Prioritization). Keep values concise and machine-parseable.
@@ -324,12 +351,13 @@ Present this checklist to the user before finishing. Every box must be checked.
 ## Discovery Completion Checklist
 
 - [ ] Scoping Summary read (target and boundaries confirmed)
-- [ ] Scan commands recommended and user has run scans
+- [ ] Scan commands recommended; executed via consent-based CLI run or user-provided results
 - [ ] Service and port scan results parsed
 - [ ] Vulnerability scan results parsed (or confirmed no vuln scanner used)
 - [ ] All exposures classified with type and raw severity
 - [ ] Exposure Registry updated in asset file (reports/assets/)
 - [ ] Unexpected services handled (included, excluded, or backtracked)
+- [ ] Observation–Hypothesis Ledger covers every in-scope service, with no blank Status and no unresolved row missing Evidence/Reason (coverage and resolution invariants satisfied, or gaps explicitly accepted)
 - [ ] Discovery Summary written to ctem-state.md
 ```
 
@@ -352,3 +380,5 @@ Example closing message:
 | [tool-commands.md](./references/tool-commands.md) | Step 0 — recommending scan commands to the user | Read at start of Step 0 |
 | [nmap-parsing.md](./references/nmap-parsing.md) | Step 1 or Step 2 — user provides nmap output to parse | Read when nmap output is received |
 | [nuclei-parsing.md](./references/nuclei-parsing.md) | Step 2 — user provides Nuclei output to parse | Read when Nuclei output is received |
+| [ctem-state-protocol.instructions.md](../../instructions/ctem-state-protocol.instructions.md) § Observation–Hypothesis Ledger | **MUST read before Step 2.5** — defines the ledger schema and invariants | Required before Step 2.5 |
+| [ctem-tool-execution-protocol.instructions.md](../../instructions/ctem-tool-execution-protocol.instructions.md) | Step 0 — before offering to execute scan commands directly | Read when offering autonomous execution |
