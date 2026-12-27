@@ -71,7 +71,7 @@ Collect the following from the user:
 | Regulatory Context | no | Applicable regulations or compliance frameworks (e.g. PCI-DSS, GDPR, ISO 27001) |
 | Threat Profile | no | Industry-relevant threat actors or known attack patterns (e.g. "ransomware targeting healthcare") |
 
-If the user cannot answer optional fields, record "N/A" and proceed. The Business Function field is required — it anchors the entire assessment to a business outcome.
+If the user cannot answer optional fields, record `N/A (<reason>, e.g. "user declined to specify a regulatory context")` per the Field Completion Policy and proceed. The Business Function field is required — it anchors the entire assessment to a business outcome.
 
 This information feeds into Step 3 (Business Criticality Assessment) and provides context for downstream phases.
 
@@ -92,7 +92,7 @@ Read [tool-commands.md](./references/tool-commands.md) now.
 
 Check whether the user has already pasted scan output (nmap, etc.) in their message:
 
-- **No scan output present**: Output the following commands verbatim. These are read-only, scan-class commands — obtain consent per `ctem-tool-execution-protocol.instructions.md` and, once granted, execute them directly and parse the output automatically; if the user prefers to run them manually, instruct them to paste the results back before continuing. Do NOT proceed to Step 2 until output is available.
+- **No scan output present**: Output the following commands verbatim. These are read-only, scan-class commands — obtain consent per `ctem-tool-execution-protocol.instructions.md` and, once granted, execute them directly and parse the output automatically; if the user prefers to run them manually, instruct them to paste the results back before continuing. **In VS Code (no direct CLI execution available to the agent), autonomous execution is not available at all — the user always executes these commands manually** and pastes back the results; only the Copilot CLI agent can offer the consent-based direct-execution path described above. Do NOT proceed to Step 2 until output is available.
 
   ```bash
   # OS detection + top-1000 port scan
@@ -162,7 +162,7 @@ After all steps are complete, write the following table into `ctem-state.md` as 
 | OS / Platform | <os> |
 | Role / Service | <role> |
 | Business Function | <business process supported> |
-| Regulatory Context | <applicable regulations or "N/A"> |
+| Regulatory Context | <applicable regulations or `N/A (no applicable regulatory framework identified)`> |
 | Confidentiality Rating | <low/moderate/high> |
 | Integrity Rating | <low/moderate/high> |
 | Availability Rating | <low/moderate/high> |
@@ -170,7 +170,7 @@ After all steps are complete, write the following table into `ctem-state.md` as 
 | Attack Surface Boundary | <boundary description> |
 | In-Scope Services | <ports and protocols> |
 | Out-of-Scope | <excluded items or "None"> |
-| Owner / Team | <owner or "N/A"> |
+| Owner / Team | <owner or `N/A (no owner/team designated for this host)`> |
 | Notes | <any additional context> |
 ```
 
