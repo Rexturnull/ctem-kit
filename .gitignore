@@ -17,3 +17,9 @@ GenSkillPrompt/
 # ── OS / Editor noise ─────────────────────────────────────────────
 .DS_Store
 *.swp
+
+# ── CTEM hook runtime artifacts ───────────────────────────────────
+.ctem/telemetry/
+.ctem/scope.lock.json
+__pycache__/
+*.pyc
