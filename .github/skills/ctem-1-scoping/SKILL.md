@@ -71,7 +71,7 @@ Collect the following from the user:
 | Regulatory Context | no | Applicable regulations or compliance frameworks (e.g. PCI-DSS, GDPR, ISO 27001) |
 | Threat Profile | no | Industry-relevant threat actors or known attack patterns (e.g. "ransomware targeting healthcare") |
 
-If the user cannot answer optional fields, record "N/A" and proceed. The Business Function field is required — it anchors the entire assessment to a business outcome.
+If the user cannot answer optional fields, record `N/A (<reason>, e.g. "user declined to specify a regulatory context")` per the Field Completion Policy and proceed. The Business Function field is required — it anchors the entire assessment to a business outcome.
 
 This information feeds into Step 3 (Business Criticality Assessment) and provides context for downstream phases.
 
@@ -92,7 +92,7 @@ Read [tool-commands.md](./references/tool-commands.md) now.
 
 Check whether the user has already pasted scan output (nmap, etc.) in their message:
 
-- **No scan output present**: Output the following commands verbatim and instruct the user to run them, then paste the results back before continuing. Do NOT proceed to Step 2 until output is received.
+- **No scan output present**: Output the following commands verbatim. These are read-only, scan-class commands — obtain consent per `ctem-tool-execution-protocol.instructions.md` and, once granted, execute them directly and parse the output automatically; if the user prefers to run them manually, instruct them to paste the results back before continuing. **In VS Code (no direct CLI execution available to the agent), autonomous execution is not available at all — the user always executes these commands manually** and pastes back the results; only the Copilot CLI agent can offer the consent-based direct-execution path described above. Do NOT proceed to Step 2 until output is available.
 
   ```bash
   # OS detection + top-1000 port scan
@@ -141,8 +141,26 @@ Define the evaluation perimeter:
 | Field | Description |
 |-------|-------------|
 | Attack Surface Boundary | e.g. "host-level only", "includes adjacent VLAN" |
-| In-Scope Services | Ports and protocols to assess (e.g. HTTP 80, HTTPS 443, SSH 22) |
+| In-Scope Services | Ports and protocols to assess, each written with **both** a human-readable label **and** its canonical Service Key in the form `<label> (<Service Key>)`, e.g. `HTTP (10.10.10.5:80/tcp)`, `HTTPS (10.10.10.5:443/tcp)`, `SSH (10.10.10.5:22/tcp)` |
 | Out-of-Scope | Explicitly excluded components (e.g. "backend DB on separate segment") |
+
+**Canonical Service Key derivation**: for every service the user names as in-scope, derive its Service Key as `<Target Host>:<port>/<proto>` in the canonical form that `.ctem/schema/ledger.schema.json` defines (lowercase host/proto, IPv6 bracketed, no leading zeros in the port). If the user names a service by protocol/role only without a port (e.g. "the web server") and the port is not yet known, ask for the port before recording the entry — a Service Key with no port cannot be derived. **Ledger initialization and scope inventory** (Copilot CLI; in VS Code, present these commands for the user to run and paste back):
+
+1. **Check the scope lock first**: `.ctem/scope.lock.json` must exist (the operator creates it; the agent never edits it). If it does not exist, every network command is denied by policy, so tell the user and continue in paste-results mode for all later scan, probe and validation steps.
+2. **Initialize the ledger** (an L1 command, no consent prompt, and with `--archive` it copies any previous ledger to `reports/sessions/<sessionId>.ledger.json` and starts a fresh one; without it, `init` fails if a ledger already exists. Bare `archive` is only an optional mid-session backup):
+
+```
+python3 scripts/ctem-ledger.py init --session <Session ID from ctem-state.md> --host <target.host> --archive
+```
+
+   `<target.host>` is the exact Target Host string recorded in the Scoping Summary and in `.ctem/scope.lock.json` (a hostname stays a hostname, an IP stays that IP, in the same lowercase canonical form), because every service key must use the same host string or the validator rejects it as a foreign host.
+3. **Register each in-scope service**:
+
+```
+python3 scripts/ctem-ledger.py scope --key <target.host>:<port>/<proto> --in-scope yes
+```
+
+This inventory is what Discovery's source-reference coverage is measured against, so a service Scoping named but Discovery never scanned shows up as a gap.
 
 If port/service information is unknown, suggest the user run a service scan — see [tool-commands.md](./references/tool-commands.md).
 
@@ -162,16 +180,21 @@ After all steps are complete, write the following table into `ctem-state.md` as 
 | OS / Platform | <os> |
 | Role / Service | <role> |
 | Business Function | <business process supported> |
-| Regulatory Context | <applicable regulations or "N/A"> |
+| Regulatory Context | <applicable regulations or `N/A (no applicable regulatory framework identified)`> |
+| Confidentiality Rating | <low/moderate/high> |
+| Integrity Rating | <low/moderate/high> |
+| Availability Rating | <low/moderate/high> |
 | Business Criticality | <critical/high/moderate/low> |
 | Attack Surface Boundary | <boundary description> |
-| In-Scope Services | <ports and protocols> |
+| In-Scope Services | <label (Service Key)>, <label (Service Key)>, ... — e.g. `HTTP (10.10.10.5:80/tcp), SSH (10.10.10.5:22/tcp)` |
 | Out-of-Scope | <excluded items or "None"> |
-| Owner / Team | <owner or "N/A"> |
+| Owner / Team | <owner or `N/A (no owner/team designated for this host)`> |
 | Notes | <any additional context> |
 ```
 
 This summary is the **primary handoff** to Phase 2 (Discovery). Keep values concise and machine-parseable where possible.
+
+The Confidentiality / Integrity / Availability Rating values must match the per-dimension ratings already derived in Step 3 (see `business-criticality-matrix.md`) and recorded in the asset file's `## Notes` HTML comment — do not re-derive or restate them differently here. Use the `N/A (<reason>)` form (see `ctem-state-protocol.instructions.md` § Field Completion Policy) only if a dimension was genuinely not assessable this session; do not leave any of the three ratings blank.
 
 ---
 
@@ -186,8 +209,11 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] Target host identified (IP / Hostname)
 - [ ] OS / Platform confirmed
 - [ ] Role / Service defined
-- [ ] Business Criticality assessed (CIA triad)
-- [ ] Attack surface boundary defined (In-Scope Services must list at least one port/protocol; Out-of-Scope documented)
+- [ ] Business Criticality assessed (CIA triad; C/I/A ratings recorded individually in Scoping Summary, not only the aggregate level)
+- [ ] Attack surface boundary defined (In-Scope Services must list at least one port/protocol, each with its canonical Service Key alongside the human-readable label; Out-of-Scope documented)
+- [ ] `.ctem/scope.lock.json` exists (or the user was told that without it the session runs in paste-results mode)
+- [ ] Ledger initialized with `ctem-ledger.py init --session <Session ID> --host <target.host> --archive`, using the exact Target Host string
+- [ ] Every in-scope Service Key registered with `ctem-ledger.py scope --key ... --in-scope yes`
 - [ ] Asset profile created or updated (reports/assets/)
 - [ ] Scoping Summary written to ctem-state.md
 ```

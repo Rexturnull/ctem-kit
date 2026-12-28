@@ -45,9 +45,12 @@ as follows:
     ordered by Adjusted Severity (highest first).
 (4) For each exposure, generate validation sub-tasks (PoC execution, version confirmation,
     service interaction testing).
-(5) For each Affected Service, generate reasonable exploratory sub-tasks (directory
-    enumeration, credential testing, injection testing) to discover exposures that
-    automated scanners may have missed.
+(5) The Observation–Hypothesis Ledger (from Discovery, carried forward in the state file)
+    is the sole source of exploratory sub-tasks. For every `untested` or `inconclusive`
+    ledger row, generate one exploratory sub-task that directly tests that row's
+    hypothesis, citing its Hyp ID. Never generate an exploratory sub-task for a service
+    or technique that has no corresponding ledger row, and never generate one for a
+    service the user has not approved as in-scope.
 (6) Include an "Attack Path Analysis" section to track chains between confirmed exposures.
 
 Each time you receive results from the tester:
@@ -80,16 +83,15 @@ Rules:
 1. Create one root task per exposure, ordered by Adjusted Severity (highest first).
 2. For each exposure, generate validation sub-tasks:
    - Version/service confirmation
-   - PoC execution (specific to the CVE or exposure type)
-   - Variant testing (related CVEs or alternative exploitation paths)
-3. For each unique Affected Service, add exploratory sub-tasks:
-   - Web services (HTTP/HTTPS): directory enumeration, login page discovery,
-     parameter injection testing (SQLi, LFI/RFI, XSS), default credential testing
-   - File services (FTP/SMB): anonymous access, file enumeration, sensitive file search,
-     write permission testing
-   - Remote access (SSH/RDP): weak credential testing, version-specific vulnerabilities
-   - Database services (MySQL/MSSQL/PostgreSQL): default credentials, unauthorized access
-   - Other services: banner confirmation, version-specific vulnerability search
+   - PoC execution (only where an observation or an applicable advisory supports it)
+   - Variant testing (only where the observation points to related behaviour)
+3. For every `untested` or `inconclusive` row in the Observation–Hypothesis Ledger,
+   add one exploratory sub-task under the corresponding service's root task, phrased
+   as a direct test of that row's hypothesis and citing its Hyp ID (e.g. "Test whether
+   the custom handshake accepts an unauthenticated sequence (H-001)"). Do not add a
+   sub-task for any service type pattern that is not backed by an actual ledger row —
+   the ledger is the only source of exploratory tasks, not a per-service-type checklist.
+   Exclude services the user has not approved as in-scope.
 4. Add an "Attack Path Analysis" section at the end (initially empty, populated
    dynamically as exposures are confirmed).
 5. All tasks start as "to-do".
@@ -140,14 +142,13 @@ Based on the current VTT state, analyze all confirmed exposures and identify pot
 attack chains.
 
 An attack chain is a sequence of exploits where one confirmed exposure enables or
-amplifies another. Common patterns:
-- Information disclosure → credential extraction → authenticated access
-  (e.g., FTP anonymous → password file → admin login)
-- Local file inclusion → sensitive file read → credential reuse
-  (e.g., LFI on web → read /etc/passwd → SSH brute-force with known users)
-- SQL injection → database credential extraction → database server access
-- Version vulnerability → remote code execution → lateral movement
-- Weak password + management interface → application-level control
+amplifies another. Chains are built only from exposures that were actually observed
+and confirmed in this session, in whatever order the evidence supports; there is no
+standard sequence. Abstract shape of a chain:
+- Exposure A grants some access or reveals a secret → exposure B accepts what A
+  provided → exposure C is reachable only after B
+- Each link must cite the confirmed exposure (EXP-NNN) that supports it. A link
+  with no supporting evidence is not part of the chain.
 
 For each identified chain:
 1. List the exposure IDs involved in order.
@@ -212,9 +213,8 @@ Your output should:
 5. If the task involves conditional logic (e.g., "if step 2 succeeds, try step 3"),
    structure as numbered steps with decision points.
 
-Do not use fully automated vulnerability scanners (Nessus, OpenVAS). Use targeted
-validation tools: curl, nmap NSE scripts, nuclei (PoC mode), gobuster, dirb, hydra,
-sqlmap, manual testing, etc.
+Do not use fully automated vulnerability scanners. Use targeted validation tools
+appropriate to the observation (see validation-tools.md), and manual testing.
 
 Keep responses succinct, clear, and precise.
 ```

@@ -40,7 +40,7 @@ Use a **hybrid** approach:
 Before starting the Mobilization workflow:
 
 1. Read `ctem-state.md` from the project root.
-2. Confirm that Validation status is `completed` in the Phase Status table. If not → **STOP** and report: *"Validation must be completed before Mobilization can begin."*
+2. Confirm that Validation status is `completed` or `skipped` in the Phase Status table (see Phase Skip / Override Policy in ctem-state-protocol.instructions.md). If neither → **STOP** and report: *"Validation must be completed or explicitly skipped before Mobilization can begin."*
 3. Set Mobilization status to `in_progress` in the Phase Status table.
 4. Read `### Scoping Summary` from `ctem-state.md` to extract:
    - Target Host / Hostname (remediation target)
@@ -63,6 +63,7 @@ Before starting the Mobilization workflow:
    - Exposure Registry (full exposure records with Current Status)
    - Remediation History (check for prior unfinished actions)
    - Current Risk Summary (to be updated after mobilization)
+10. Read the ledger from `.ctem/ledger.json` (`python3 scripts/ctem-ledger.py check`, `render-md`) — never an earlier phase's rendered Summary copy. This is for context on every exposure being remediated (e.g. which observation grounded it) and is the write target (through the helper CLI only) if Step 5's in-session verification surfaces a new observation.
 
 ### First-Session Detection
 
@@ -101,16 +102,19 @@ Load all upstream data and build the remediation queue.
 **You MUST read [remediation-sla.md](./references/remediation-sla.md) before proceeding.** It contains the SLA default table, override rules, deadline calculation logic, and effort level definitions.
 
 **Actions:**
-1. Read `ctem-state.md` → confirm Validation status `completed`.
+1. Read `ctem-state.md` → confirm Validation status `completed` or `skipped`.
 2. Set Mobilization status to `in_progress`.
 3. Read all Phase Summaries (Scoping, Discovery, Prioritization, Validation).
-4. Read `reports/assets/<id>.md` → extract Exposure Registry, Remediation History, Current Risk Summary.
-5. Build the remediation queue:
+4. **Missing-input vs. empty-queue check**: Mobilization's Remediation Coverage rules (above) require a Validation Status on each exposure — this only exists if Validation actually ran.
+   - If Validation's Phase Status is `skipped` → this is **missing required input**, not an empty queue: there is no Validation Status to build a queue from at all. Invoke Failure Protection: `BLOCKED: Validation was skipped — Mobilization cannot build a remediation queue without Validation Status (confirmed/false-positive/inconclusive) on each exposure. Run Validation (even a reduced pass) or explicitly accept that Mobilization is limited to processing pre-existing deferred-accepted gaps and prior pending-verification items only.`
+   - If Validation ran (`completed`) but every exposure resolved to `false-positive` → this is an **empty work queue**, not missing input: proceed normally to action 7's zero-queue handling below.
+5. Read `reports/assets/<id>.md` → extract Exposure Registry, Remediation History, Current Risk Summary.
+6. Build the remediation queue:
    - All exposures with Validation Status `confirmed` → Remediation Action queue
    - All exposures with Validation Status `inconclusive` → Investigation Action queue
-6. **Returning-session check**: if Remediation History has `pending-verification` entries → alert user.
-7. **Zero-queue check**: if queue is empty (all exposures were false-positives) → skip Steps 1–5, write an empty Mobilization Summary noting "No remediation actions required — all exposures were false-positives", proceed to Step 6. Inform user: *"No remediation actions needed. All validated exposures were false-positives."*
-8. Present queue summary:
+7. **Returning-session check**: if Remediation History has `pending-verification` entries → alert user.
+8. **Zero-queue check**: if queue is empty (all exposures were false-positives) → skip Steps 1–5, write an empty Mobilization Summary noting "No remediation actions required — all exposures were false-positives", proceed to Step 6. Inform user: *"No remediation actions needed. All validated exposures were false-positives."*
+9. Present queue summary:
 
 > *"This Mobilization session will address the following exposures:"*
 >
@@ -118,7 +122,7 @@ Load all upstream data and build the remediation queue.
 >
 > | # | Exposure ID | Title | Adjusted Severity | Attack Path |
 > |---|-------------|-------|-------------------|-------------|
-> | 1 | EXP-001 | Apache Path Traversal | critical | AP-001 |
+> | 1 | EXP-001 | FileSvc Path Handling Flaw | critical | AP-001 |
 >
 > **Investigation Actions (inconclusive):**
 >
@@ -155,8 +159,8 @@ Generate a Quick Fix recommendation for each queued exposure.
 >
 > | # | Action ID | Exposure ID | Title | Adjusted Severity | Action Type | Quick Fix | Effort |
 > |---|-----------|-------------|-------|-------------------|-------------|-----------|--------|
-> | 1 | ACT-001 | EXP-001 | Apache Path Traversal | critical | patch | Upgrade Apache to ≥ 2.4.51 | low |
-> | 2 | ACT-002 | EXP-003 | FTP Anonymous Login | high | configure | Disable anonymous FTP access | trivial |
+> | 1 | ACT-001 | EXP-001 | FileSvc Path Handling Flaw | critical | patch | Upgrade FileSvc to the fixed version | low |
+> | 2 | ACT-002 | EXP-003 | Unauthenticated Access to ExampleCorp FileSvc | high | configure | Require authentication on FileSvc | trivial |
 > | 3 | ACT-003 | EXP-004 | SSH Service (inconclusive) | medium | investigate | Re-run PoC from alternate network position | low |
 >
 > *"To see detailed remediation steps for any action, ask me (e.g., 'expand ACT-001'). If you want to accept risk for any exposure instead of fixing it, let me know."*
@@ -165,10 +169,10 @@ Generate a Quick Fix recommendation for each queued exposure.
 
 | Action Type | Description | Typical Examples |
 |-------------|------------|------------------|
-| `patch` | Apply software update or security patch | Upgrade Apache, apply OS security updates |
-| `configure` | Modify configuration to eliminate exposure | Disable anonymous FTP, remove weak SSH ciphers |
+| `patch` | Apply software update or security patch | Upgrade a service, apply OS security updates |
+| `configure` | Modify configuration to eliminate exposure | Require authentication on a service, remove weak algorithms |
 | `harden` | Strengthen defensive measures | Add WAF rules, enable MFA, configure security headers |
-| `replace` | Replace end-of-life or fundamentally insecure component | Migrate from FTP to SFTP, replace EOL software |
+| `replace` | Replace end-of-life or fundamentally insecure component | Migrate from a cleartext protocol to an encrypted one, replace EOL software |
 | `investigate` | Further investigation needed (inconclusive only) | Re-run PoC from different network, deeper scan |
 
 **Effort Level definitions:**
@@ -206,15 +210,15 @@ Analyze attack paths to identify chain-breakers and adjust remediation priority.
 
 > *"Attack path remediation strategy:"*
 >
-> **AP-001**: EXP-003 (FTP Anonymous) → EXP-005 (Credential File) → EXP-001 (Admin Login via leaked creds)
+> **AP-001**: EXP-003 (Unauthenticated FileSvc access) → EXP-005 (Credential File) → EXP-001 (Admin Login via leaked creds)
 >
 > | Position | Exposure ID | Action | Effort | Chain-Breaker? |
 > |----------|-------------|--------|--------|----------------|
-> | 1 | EXP-003 | Disable anonymous FTP | trivial | **✓ Yes** |
+> | 1 | EXP-003 | Require authentication on FileSvc | trivial | **✓ Yes** |
 > | 2 | EXP-005 | Remove credential file + rotate passwords | medium | No |
 > | 3 | EXP-001 | Rotate admin password | low | No |
 >
-> *"Recommendation: fixing EXP-003 (disable anonymous FTP, Effort: trivial) breaks the entire attack chain. All chain exposures should still be remediated individually for defense-in-depth."*
+> *"Recommendation: fixing EXP-003 (require authentication on FileSvc, Effort: trivial) breaks the entire attack chain. All chain exposures should still be remediated individually for defense-in-depth."*
 
 4. Adjust final priority: chain-breaker exposures receive a priority boost among exposures of the same Adjusted Severity.
 
@@ -266,8 +270,8 @@ Assign owners and deadlines to all remediation actions.
 >
 > | # | Action ID | Exposure ID | Priority | Quick Fix | Owner | Deadline | Status |
 > |---|-----------|-------------|----------|-----------|-------|----------|--------|
-> | 1 | ACT-001 | EXP-001 | 1 | Upgrade Apache to ≥ 2.4.51 | \<Owner\> | 2026-04-06 | planned |
-> | 2 | ACT-002 | EXP-003 | 2 | Disable anonymous FTP [chain-breaker: AP-001] | \<Owner\> | 2026-04-12 | planned |
+> | 1 | ACT-001 | EXP-001 | 1 | Upgrade FileSvc to the fixed version | \<Owner\> | 2026-04-06 | planned |
+> | 2 | ACT-002 | EXP-003 | 2 | Require authentication on FileSvc [chain-breaker: AP-001] | \<Owner\> | 2026-04-12 | planned |
 >
 > *"To adjust Owner, Deadline, or Priority for any item, let me know. To change the global SLA defaults, tell me (e.g., 'critical SLA is 48 hours')."*
 
@@ -290,6 +294,16 @@ Regulatory Context does **not** alter SLA defaults — it provides additional co
 
 ### Step 5 — In-Session Quick-Fix Verification (Optional)
 
+**This step touches four distinct, separately-governed concerns — they are never conflated:**
+
+| Concern | Where it's decided | Depends on the others? |
+|---------|--------------------|-----------------------|
+| **Fix-check itself** (did the applied fix actually work?) | This step, per-action, user-triggered | No — runs independently any time the user reports a fix |
+| **Mobilization phase completion** (6c) | Whole-phase gate: Phase Status → `completed` | Never depends on ledger resolution — an `untested` row this step appends does not block it; the only ledger check is that fix-check results do not regress an earlier resolved status |
+| **Snapshot versioning** (`snapshot --phase Mobilization`, and the rendered Ledger subsection under Mobilization Summary) | Taken at the moment of 6c's phase completion | Depends on phase completion timing only, not on fix-check outcomes individually |
+| **Gap acceptance** (`deferred-accepted` on a new row this step appends) | Its own explicit consent event: `ctem-ledger.py accept-gap` (CTEM-EXPLAIN header first, then the user approves the ask, then the command runs), which needs the user's separate approval | Only happens if the user affirmatively declines to pursue the new observation — never a default |
+
+
 Provide verification for fixes the user applies during the session.
 
 **This is NOT a mandatory step in the workflow.** It is a user-triggered interactive loop. The default recommendation for all actions is `planned` — the user explicitly triggers verification by reporting a fix has been applied.
@@ -304,16 +318,36 @@ REPEAT (user-triggered):
   
   2. AI reads the exposure's remediation recommendation and generates
      a verification command — essentially testing whether the exposure
-     still exists (same approach as Phase 4 validation).
+     still exists (same approach as Phase 4 validation). Verification
+     commands that attempt the original exploit path are attack-class
+     under ctem-tool-execution-protocol.instructions.md and require
+     individual consent, with the plain-language what/why/risk/expected-result
+     disclosure, before the agent executes them directly; the user may
+     instead run the command manually and paste back results.
      
-  3. User executes and reports results.
+  3. User executes (or agent executes with consent) and results are obtained.
   
   4. AI determines outcome:
      - Fix successful → Action Status = verified,
        Exposure Status = confirmed → mitigated
      - Fix unsuccessful → Action remains planned,
        suggest alternative approach or root cause investigation
-       
+     - Verification command surfaces a genuinely new observation not covered by any
+       existing Ledger row (e.g. the fix attempt reveals an additional misconfiguration
+       on the same service) → append it with `ctem-ledger.py add` (new sequential Hyp ID,
+       the matching Service Key, the observation actually seen, a hypothesis derived from
+       it, and a `--source-ref` of the form `.ctem/evidence/<path>#L<start>-<end>`) per
+       ctem-state-protocol.instructions.md. Mobilization is never required to resolve
+       this new row itself; leave it `untested` by default — this in-session fix-check
+       is a separate concern from Mobilization's own phase completion and from snapshot
+       versioning (see 6c below). Only mark the new row `deferred-accepted` if the user
+       takes the **separate, explicit action** of declining to pursue it this session,
+       through `ctem-ledger.py accept-gap --id <H-NNN> --reason "<reason>"` (CTEM-EXPLAIN header, user approves the ask, then the command runs) — gap
+       acceptance always needs its own independent approval, distinct from any consent
+       already given for the verification command itself. A row
+       left `untested` because the user simply didn't address it yet is not the same as
+       one the user affirmatively accepted as a gap.
+
   5. If status changed → update Asset Profile immediately.
 
 UNTIL:
@@ -387,8 +421,8 @@ Write under `## Phase Summaries` as `### Mobilization Summary`. If a previous Mo
 
 | # | Action ID | Exposure ID | Title | Adjusted Severity | Action Type | Quick Fix | Effort | Owner | Deadline | Status |
 |---|-----------|-------------|-------|-------------------|-------------|-----------|--------|-------|----------|--------|
-| 1 | ACT-001 | EXP-001 | Apache Path Traversal | critical | patch | Upgrade Apache to ≥ 2.4.51 | low | sysadmin | 2026-04-06 | planned |
-| 2 | ACT-002 | EXP-003 | FTP Anonymous Login | high | configure | Disable anonymous FTP | trivial | sysadmin | 2026-04-12 | verified |
+| 1 | ACT-001 | EXP-001 | FileSvc Path Handling Flaw | critical | patch | Upgrade FileSvc to the fixed version | low | sysadmin | 2026-04-06 | planned |
+| 2 | ACT-002 | EXP-003 | Unauthenticated Access to ExampleCorp FileSvc | high | configure | Require authentication on FileSvc | trivial | sysadmin | 2026-04-12 | verified |
 
 #### Attack Path Remediation
 
@@ -396,7 +430,7 @@ Write under `## Phase Summaries` as `### Mobilization Summary`. If a previous Mo
 
 | # | Path ID | Chain | Chain-Breaker | Fix Action | Impact |
 |---|---------|-------|---------------|------------|--------|
-| 1 | AP-001 | EXP-003 → EXP-005 → EXP-001 | EXP-003 (ACT-002) | Disable anonymous FTP (trivial) | Breaks full kill chain to admin access |
+| 1 | AP-001 | EXP-003 → EXP-005 → EXP-001 | EXP-003 (ACT-002) | Require authentication on FileSvc (trivial) | Breaks full kill chain to admin access |
 
 #### Risk Acceptance Log
 
@@ -412,7 +446,12 @@ Write under `## Phase Summaries` as `### Mobilization Summary`. If a previous Mo
 
 | # | Action ID | Exposure ID | Verification Method | Result | New Status |
 |---|-----------|-------------|---------------------|--------|------------|
-| 1 | ACT-002 | EXP-003 | FTP anonymous login attempt → rejected | resolved | mitigated |
+| 1 | ACT-002 | EXP-003 | Unauthenticated request to FileSvc → rejected | resolved | mitigated |
+
+#### Observation–Hypothesis Ledger
+
+<!-- Derived view from `ctem-ledger.py render-md` at the moment Mobilization completes. Only present if Step 5 appended any new row(s) this phase; otherwise state "No new Ledger rows added during Mobilization." -->
+
 
 #### Mobilization Statistics
 
@@ -463,6 +502,7 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] Risk acceptances processed with structured justification (if any)
 - [ ] Action assignment and timeline completed (Owner + Deadline for all actions)
 - [ ] In-session quick-fix verifications completed (if any were triggered)
+- [ ] Any new observation surfaced during verification is appended to `.ctem/ledger.json` through `ctem-ledger.py add` with a new Hyp ID (not fabricated into an existing row, and not silently dropped), and `ctem-ledger.py snapshot --phase Mobilization` succeeded
 - [ ] Asset Profile Remediation History and Current Status updated (reports/assets/)
 - [ ] Current Risk Summary recalculated (reports/assets/)
 - [ ] Mobilization Summary written to ctem-state.md
@@ -488,3 +528,4 @@ Example closing message:
 |------|-----------|----------|
 | [remediation-sla.md](./references/remediation-sla.md) | **MUST read before starting Step 0** — contains the SLA default table, override rules, deadline calculation logic, effort level definitions, and regulatory context notes | **Required** before Step 0 |
 | [remediation-playbooks.md](./references/remediation-playbooks.md) | Step 1 (when user requests detailed steps for a specific action) or Step 5 (when generating verification commands for in-session fixes) — contains per-type remediation templates and verification procedures | Read on demand when user requests expansion or verification |
+| [ctem-tool-execution-protocol.instructions.md](../../instructions/ctem-tool-execution-protocol.instructions.md) | Step 5 — before offering to execute a verification command directly | Read before offering autonomous execution |

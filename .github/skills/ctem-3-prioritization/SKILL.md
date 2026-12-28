@@ -38,7 +38,7 @@ Use a **hybrid** approach:
 Before starting the Prioritization workflow:
 
 1. Read `ctem-state.md` from the project root.
-2. Confirm that Discovery status is `completed` in the Phase Status table. If not → **STOP** and report: *"Discovery must be completed before Prioritization can begin."*
+2. Confirm that Discovery status is `completed` or `skipped` in the Phase Status table (see Phase Skip / Override Policy in ctem-state-protocol.instructions.md). If neither → **STOP** and report: *"Discovery must be completed or explicitly skipped before Prioritization can begin."*
 3. Set Prioritization status to `in_progress` in the Phase Status table.
 4. Read `### Scoping Summary` from `ctem-state.md` to extract:
    - Business Criticality (core input for the risk matrix)
@@ -70,7 +70,7 @@ If the Exposure Registry in the asset file has **no `Adjusted Severity` values**
 Before any assessment, load all upstream data and present a summary to the user.
 
 **Actions:**
-1. Read `ctem-state.md` → confirm Discovery status `completed`.
+1. Read `ctem-state.md` → confirm Discovery status `completed` or `skipped`.
 2. Set Prioritization status to `in_progress`.
 3. Read Scoping Summary → extract Business Criticality, Business Function, Regulatory Context.
 4. Read Discovery Summary → extract Exposures Found table.
@@ -191,14 +191,16 @@ The user can modify the Exploitability classification or controls mapping for in
 
 **Rationale field**: Every exposure must have a Rationale recording the adjustment derivation, e.g.: `Base=high, +1 confirmed-in-wild, -1 WAF, net 0 → Adjusted high`
 
-**Business Justification field**: Every exposure that undergoes adjustment (Raw ≠ Adjusted) must also have a one-sentence business justification that:
+**Business Justification field**: Every exposure — not only those that undergo adjustment — must have a one-sentence business justification that:
 1. References the impacted CIA dimension (e.g., "Impacts Confidentiality")
-2. Connects to the specific business context (e.g., "This service hosts customer data")
+2. Connects to the specific business context from Scoping (e.g., "This service hosts customer data") rather than a generic restatement of severity
 3. Where applicable, states relative priority reasoning (e.g., "Prioritized over EXP-003 as it is directly internet-facing")
 
-Exposures with no adjustment (Raw = Adjusted) may have a brief justification or "No adjustment needed."
+For exposures with no adjustment (Raw = Adjusted), the justification still must satisfy points 1–2 above — do not substitute a placeholder such as "No adjustment needed" for the justification; that phrase describes the adjustment, not the business impact, and leaves the field without an actual justification.
 
-Example: `Impacts Integrity — anonymous write access can tamper shared files; prioritized over EXP-005 as this service has no ACL protection`
+**Anti-template-repetition rule**: Do not reuse the same or near-identical justification sentence (only the exposure ID or service name swapped) across two or more exposures in the same session. Each justification must reference something specific to that exposure's business context, affected asset, or relative ranking — if two exposures genuinely share the same business rationale (e.g., both on the same CIA dimension and asset), say so explicitly and explain why (e.g., "Same Confidentiality impact as EXP-001 — both expose the same customer database") rather than writing two separately-worded but substantively identical sentences. If a justification cannot be made specific because Scoping provided too little business context, say so plainly (e.g., "No business-context detail available for this service in Scoping; impact assessed on CIA dimension alone") rather than writing a generic filler sentence.
+
+Example: `Impacts Integrity — unauthenticated write access can tamper shared files; prioritized over EXP-005 as this service has no ACL protection`
 
 #### Step 2c — Confirm Final Adjusted Severity
 
@@ -305,7 +307,7 @@ Write under `## Phase Summaries` as `### Prioritization Summary`. If a previous 
 
 | Priority | Exposure ID | Title | Raw Severity | Adjusted Severity | Exploitability | Controls Applied | Rationale | Business Justification |
 |----------|-------------|-------|-------------|-------------------|----------------|-----------------|-----------|----------------------|
-| 1 | EXP-001 | Apache Path Traversal | high | critical | confirmed-in-wild (+1) | None (0) | Base=critical, net +1→capped critical | Impacts Confidentiality — this service hosts customer data and is internet-facing; prioritized over EXP-002 as no compensating controls |
+| 1 | EXP-001 | FileSvc Path Handling Flaw | high | critical | confirmed-in-wild (+1) | None (0) | Base=critical, net +1→capped critical | Impacts Confidentiality — this service hosts customer data and is internet-facing; prioritized over EXP-002 as no compensating controls |
 | 2 | EXP-002 | SSH Weak Ciphers | medium | low | theoretical (-1) | ACL (-1) | Base=medium, net -1 (capped) | Impacts Confidentiality — but ACL restricts access sources, limiting actual business impact |
 
 #### Risk Changes (Cross-Session)
@@ -360,6 +362,7 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] Compensating controls inventoried (host-level controls checklist)
 - [ ] Exploitability classified for each exposure (user confirmed)
 - [ ] Contextual adjustments applied, final Adjusted Severity determined (user confirmed)
+- [ ] Every exposure has a specific, non-template Business Justification (not just adjusted ones; no near-duplicate justification text reused across exposures)
 - [ ] Cross-session risk comparison completed (or confirmed as first session)
 - [ ] Asset Profile Adjusted Severity and Current Risk Summary updated (reports/assets/)
 - [ ] Prioritization Summary written to ctem-state.md

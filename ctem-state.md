@@ -33,6 +33,18 @@
 
 <!-- Phase summaries will be added here as each phase completes -->
 
+## Observation–Hypothesis Ledger
+
+<!-- 衍生檢視：權威帳本是 .ctem/ledger.json，只能透過 scripts/ctem-ledger.py 寫入 -->
+<!-- 此處的表格由 `ctem-ledger.py render-md` 產生，不得手寫、不得當作資料來源 -->
+<!-- 規則見 .github/instructions/ctem-state-protocol.instructions.md -->
+
+<!-- 只替換下方兩個標記註解之間的內容；不要改動標記本身，也不要覆蓋整個檔案 -->
+
+<!-- ctem-ledger:begin -->
+<!-- (run `python3 scripts/ctem-ledger.py render-md` and place its output here, replacing everything between these two markers) -->
+<!-- ctem-ledger:end -->
+
 ## Transition Log
 
 <!-- 每次階段轉換（包含回溯）記錄在此 -->
