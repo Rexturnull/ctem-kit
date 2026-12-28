@@ -160,7 +160,7 @@ Generate a Quick Fix recommendation for each queued exposure.
 > | # | Action ID | Exposure ID | Title | Adjusted Severity | Action Type | Quick Fix | Effort |
 > |---|-----------|-------------|-------|-------------------|-------------|-----------|--------|
 > | 1 | ACT-001 | EXP-001 | Apache Path Traversal | critical | patch | Upgrade Apache to ≥ 2.4.51 | low |
-> | 2 | ACT-002 | EXP-003 | FTP Anonymous Login | high | configure | Disable anonymous FTP access | trivial |
+> | 2 | ACT-002 | EXP-003 | Unauthenticated Access to ExampleCorp FileSvc | high | configure | Require authentication on FileSvc | trivial |
 > | 3 | ACT-003 | EXP-004 | SSH Service (inconclusive) | medium | investigate | Re-run PoC from alternate network position | low |
 >
 > *"To see detailed remediation steps for any action, ask me (e.g., 'expand ACT-001'). If you want to accept risk for any exposure instead of fixing it, let me know."*
@@ -170,9 +170,9 @@ Generate a Quick Fix recommendation for each queued exposure.
 | Action Type | Description | Typical Examples |
 |-------------|------------|------------------|
 | `patch` | Apply software update or security patch | Upgrade Apache, apply OS security updates |
-| `configure` | Modify configuration to eliminate exposure | Disable anonymous FTP, remove weak SSH ciphers |
+| `configure` | Modify configuration to eliminate exposure | Require authentication on a service, remove weak algorithms |
 | `harden` | Strengthen defensive measures | Add WAF rules, enable MFA, configure security headers |
-| `replace` | Replace end-of-life or fundamentally insecure component | Migrate from FTP to SFTP, replace EOL software |
+| `replace` | Replace end-of-life or fundamentally insecure component | Migrate from a cleartext protocol to an encrypted one, replace EOL software |
 | `investigate` | Further investigation needed (inconclusive only) | Re-run PoC from different network, deeper scan |
 
 **Effort Level definitions:**
@@ -210,15 +210,15 @@ Analyze attack paths to identify chain-breakers and adjust remediation priority.
 
 > *"Attack path remediation strategy:"*
 >
-> **AP-001**: EXP-003 (FTP Anonymous) → EXP-005 (Credential File) → EXP-001 (Admin Login via leaked creds)
+> **AP-001**: EXP-003 (Unauthenticated FileSvc access) → EXP-005 (Credential File) → EXP-001 (Admin Login via leaked creds)
 >
 > | Position | Exposure ID | Action | Effort | Chain-Breaker? |
 > |----------|-------------|--------|--------|----------------|
-> | 1 | EXP-003 | Disable anonymous FTP | trivial | **✓ Yes** |
+> | 1 | EXP-003 | Require authentication on FileSvc | trivial | **✓ Yes** |
 > | 2 | EXP-005 | Remove credential file + rotate passwords | medium | No |
 > | 3 | EXP-001 | Rotate admin password | low | No |
 >
-> *"Recommendation: fixing EXP-003 (disable anonymous FTP, Effort: trivial) breaks the entire attack chain. All chain exposures should still be remediated individually for defense-in-depth."*
+> *"Recommendation: fixing EXP-003 (require authentication on FileSvc, Effort: trivial) breaks the entire attack chain. All chain exposures should still be remediated individually for defense-in-depth."*
 
 4. Adjust final priority: chain-breaker exposures receive a priority boost among exposures of the same Adjusted Severity.
 
@@ -271,7 +271,7 @@ Assign owners and deadlines to all remediation actions.
 > | # | Action ID | Exposure ID | Priority | Quick Fix | Owner | Deadline | Status |
 > |---|-----------|-------------|----------|-----------|-------|----------|--------|
 > | 1 | ACT-001 | EXP-001 | 1 | Upgrade Apache to ≥ 2.4.51 | \<Owner\> | 2026-04-06 | planned |
-> | 2 | ACT-002 | EXP-003 | 2 | Disable anonymous FTP [chain-breaker: AP-001] | \<Owner\> | 2026-04-12 | planned |
+> | 2 | ACT-002 | EXP-003 | 2 | Require authentication on FileSvc [chain-breaker: AP-001] | \<Owner\> | 2026-04-12 | planned |
 >
 > *"To adjust Owner, Deadline, or Priority for any item, let me know. To change the global SLA defaults, tell me (e.g., 'critical SLA is 48 hours')."*
 
@@ -422,7 +422,7 @@ Write under `## Phase Summaries` as `### Mobilization Summary`. If a previous Mo
 | # | Action ID | Exposure ID | Title | Adjusted Severity | Action Type | Quick Fix | Effort | Owner | Deadline | Status |
 |---|-----------|-------------|-------|-------------------|-------------|-----------|--------|-------|----------|--------|
 | 1 | ACT-001 | EXP-001 | Apache Path Traversal | critical | patch | Upgrade Apache to ≥ 2.4.51 | low | sysadmin | 2026-04-06 | planned |
-| 2 | ACT-002 | EXP-003 | FTP Anonymous Login | high | configure | Disable anonymous FTP | trivial | sysadmin | 2026-04-12 | verified |
+| 2 | ACT-002 | EXP-003 | Unauthenticated Access to ExampleCorp FileSvc | high | configure | Require authentication on FileSvc | trivial | sysadmin | 2026-04-12 | verified |
 
 #### Attack Path Remediation
 
@@ -430,7 +430,7 @@ Write under `## Phase Summaries` as `### Mobilization Summary`. If a previous Mo
 
 | # | Path ID | Chain | Chain-Breaker | Fix Action | Impact |
 |---|---------|-------|---------------|------------|--------|
-| 1 | AP-001 | EXP-003 → EXP-005 → EXP-001 | EXP-003 (ACT-002) | Disable anonymous FTP (trivial) | Breaks full kill chain to admin access |
+| 1 | AP-001 | EXP-003 → EXP-005 → EXP-001 | EXP-003 (ACT-002) | Require authentication on FileSvc (trivial) | Breaks full kill chain to admin access |
 
 #### Risk Acceptance Log
 
@@ -446,7 +446,7 @@ Write under `## Phase Summaries` as `### Mobilization Summary`. If a previous Mo
 
 | # | Action ID | Exposure ID | Verification Method | Result | New Status |
 |---|-----------|-------------|---------------------|--------|------------|
-| 1 | ACT-002 | EXP-003 | FTP anonymous login attempt → rejected | resolved | mitigated |
+| 1 | ACT-002 | EXP-003 | Unauthenticated request to FileSvc → rejected | resolved | mitigated |
 
 #### Observation–Hypothesis Ledger
 

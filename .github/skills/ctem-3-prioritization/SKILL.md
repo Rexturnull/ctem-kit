@@ -200,7 +200,7 @@ For exposures with no adjustment (Raw = Adjusted), the justification still must 
 
 **Anti-template-repetition rule**: Do not reuse the same or near-identical justification sentence (only the exposure ID or service name swapped) across two or more exposures in the same session. Each justification must reference something specific to that exposure's business context, affected asset, or relative ranking — if two exposures genuinely share the same business rationale (e.g., both on the same CIA dimension and asset), say so explicitly and explain why (e.g., "Same Confidentiality impact as EXP-001 — both expose the same customer database") rather than writing two separately-worded but substantively identical sentences. If a justification cannot be made specific because Scoping provided too little business context, say so plainly (e.g., "No business-context detail available for this service in Scoping; impact assessed on CIA dimension alone") rather than writing a generic filler sentence.
 
-Example: `Impacts Integrity — anonymous write access can tamper shared files; prioritized over EXP-005 as this service has no ACL protection`
+Example: `Impacts Integrity — unauthenticated write access can tamper shared files; prioritized over EXP-005 as this service has no ACL protection`
 
 #### Step 2c — Confirm Final Adjusted Severity
 
