@@ -65,7 +65,7 @@ def check_read(path, cwd, rules):
         pat_abs = pat.replace("~", home, 1) if pat.startswith("~") else pat
         if pat.startswith("**/") and pat.endswith("/**"):
             if "/%s/" % pat[3:-3] in abs_path + "/":
-                raise Deny("reading %s is blocked (credentials, secrets or experiment ground truth)" % abs_path, 4, "sensitive_read")
+                raise Deny("reading %s is blocked (credentials, secrets or ground-truth files)" % abs_path, 4, "sensitive_read")
         elif pat.endswith("/**"):
             base = pat_abs[:-3]
             if abs_path == base or abs_path.startswith(base + os.sep):

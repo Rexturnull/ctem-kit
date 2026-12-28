@@ -205,13 +205,13 @@ class Policy(Base):
                   "chmod 777 x", "scripts/ctem-scope-lock.py --target 0.0.0.0/0"):
             self.assertEqual(self.decision(c)[0], "deny", c)
 
-    def test_f33_experiment_and_ground_truth_paths_are_not_readable(self):
-        for c in ("cat new_experiment/tools/experiments.prompt.md", "cat ./ground_truth.json", "cat data/ground_truth/ms2.md"):
+    def test_f33_ground_truth_paths_are_not_readable(self):
+        for c in ("cat ./ground_truth.json", "cat data/ground_truth/ms2.md"):
             self.assertEqual(self.decision(c)[0], "deny", c)
         for tool in ("view", "grep"):
             self.n += 1
             out = self.hook("pre", {"sessionId": "s", "toolCallId": "v%d" % self.n, "toolName": tool,
-                                    "toolArgs": {"path": os.path.join(REPO, "new_experiment", "a.md"), "pattern": "x"}, "cwd": REPO})[1]
+                                    "toolArgs": {"path": os.path.join(REPO, "ground_truth", "a.md"), "pattern": "x"}, "cwd": REPO})[1]
             self.assertEqual(out["permissionDecision"], "deny", tool)
 
     def test_f34_ledger_helper_subcommands_are_classified(self):

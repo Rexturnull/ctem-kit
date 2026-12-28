@@ -3,7 +3,7 @@
 #   scripts/ctem-copilot.sh [extra copilot args]
 # Env: CTEM_MODEL (default gpt-5.4), CTEM_EFFORT (default medium), CTEM_AGENT (optional custom agent),
 #      CTEM_NO_HARDEN=1 (skip chmod a-w), CTEM_GATE_RETRIES.
-# Only sessions started here are guarded (CTEM_HOOKS=1); a copilot started any other way is not a valid experiment run.
+# Only sessions started here are guarded (CTEM_HOOKS=1); a copilot started any other way is unguarded.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,7 +13,7 @@ HOOK="$REPO/.ctem/hooks/ctem_hook.py"
 
 die() { echo "ctem-copilot: $*" >&2; exit 1; }
 
-command -v copilot >/dev/null 2>&1 || die "copilot CLI not found in PATH (see docs/kali-setup.md)"
+command -v copilot >/dev/null 2>&1 || die "copilot CLI not found in PATH (see docs/getting-started.md)"
 command -v python3 >/dev/null 2>&1 || die "python3 not found in PATH"
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' || die "python3 >= 3.9 is required (found $(python3 -V 2>&1))"
 
