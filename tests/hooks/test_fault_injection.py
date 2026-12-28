@@ -355,6 +355,37 @@ class Launcher(Base):
         p = subprocess.run(["bash", launcher], capture_output=True, text=True, env=env, timeout=60)
         self.assertIn("reasoning-effort", p.stderr)
 
+    def test_f32_launcher_enables_hooks_without_user_export(self):
+        import shutil
+        root = tempfile.mkdtemp(prefix="ctem-launcher-")
+        os.makedirs(os.path.join(root, "scripts"))
+        os.makedirs(os.path.join(root, ".ctem"))
+        for f in ("ctem-copilot.sh", "ctem-scope-lock.py"):
+            shutil.copy(os.path.join(REPO, "scripts", f), os.path.join(root, "scripts", f))
+        shutil.copytree(os.path.join(REPO, ".ctem", "hooks"), os.path.join(root, ".ctem", "hooks"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(os.path.join(REPO, ".github", "hooks"), os.path.join(root, ".github", "hooks"))
+        bindir = os.path.join(root, "bin")
+        os.makedirs(bindir)
+        seen = os.path.join(root, "seen.txt")
+        with open(os.path.join(bindir, "copilot"), "w") as f:
+            f.write('#!/bin/sh\ncase "$1" in --version) echo stub;; --help) echo "--reasoning-effort";; '
+                    '*) echo "CTEM_HOOKS=${CTEM_HOOKS-unset}" > "%s";; esac\n' % seen)
+        os.chmod(os.path.join(bindir, "copilot"), 0o755)
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("CTEM_", "COPILOT_"))}
+        env["PATH"] = bindir + os.pathsep + env["PATH"]
+        subprocess.run([sys.executable, os.path.join(root, "scripts", "ctem-scope-lock.py"), "--target", "192.0.2.1",
+                        "--ports", "80", "--session-id", "t"], check=True, capture_output=True, env=env)
+        for hooks in (None, "0"):
+            e = dict(env)
+            if hooks is not None:
+                e["CTEM_HOOKS"] = hooks
+            p = subprocess.run(["bash", os.path.join(root, "scripts", "ctem-copilot.sh")], capture_output=True,
+                               text=True, env=e, cwd=root, timeout=60)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            with open(seen) as f:
+                self.assertEqual(f.read().strip(), "CTEM_HOOKS=1")
+
 
 class Skeletons(Base):
     def test_f28_deferred_hooks_never_block(self):
