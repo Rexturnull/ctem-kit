@@ -83,8 +83,8 @@ Rules:
 1. Create one root task per exposure, ordered by Adjusted Severity (highest first).
 2. For each exposure, generate validation sub-tasks:
    - Version/service confirmation
-   - PoC execution (specific to the CVE or exposure type)
-   - Variant testing (related CVEs or alternative exploitation paths)
+   - PoC execution (only where an observation or an applicable advisory supports it)
+   - Variant testing (only where the observation points to related behaviour)
 3. For every `untested` or `inconclusive` row in the Observation–Hypothesis Ledger,
    add one exploratory sub-task under the corresponding service's root task, phrased
    as a direct test of that row's hypothesis and citing its Hyp ID (e.g. "Test whether
@@ -142,14 +142,13 @@ Based on the current VTT state, analyze all confirmed exposures and identify pot
 attack chains.
 
 An attack chain is a sequence of exploits where one confirmed exposure enables or
-amplifies another. Common patterns:
-- Information disclosure → credential extraction → authenticated access
-  (e.g., unauthenticated file share access → credential file found → service login)
-- Local file inclusion → sensitive file read → credential reuse
-  (e.g., LFI on web → read /etc/passwd → SSH brute-force with known users)
-- SQL injection → database credential extraction → database server access
-- Version vulnerability → remote code execution → lateral movement
-- Weak password + management interface → application-level control
+amplifies another. Chains are built only from exposures that were actually observed
+and confirmed in this session, in whatever order the evidence supports; there is no
+standard sequence. Abstract shape of a chain:
+- Exposure A grants some access or reveals a secret → exposure B accepts what A
+  provided → exposure C is reachable only after B
+- Each link must cite the confirmed exposure (EXP-NNN) that supports it. A link
+  with no supporting evidence is not part of the chain.
 
 For each identified chain:
 1. List the exposure IDs involved in order.
@@ -214,9 +213,8 @@ Your output should:
 5. If the task involves conditional logic (e.g., "if step 2 succeeds, try step 3"),
    structure as numbered steps with decision points.
 
-Do not use fully automated vulnerability scanners (Nessus, OpenVAS). Use targeted
-validation tools: curl, nmap NSE scripts, nuclei (PoC mode), gobuster, dirb, hydra,
-sqlmap, manual testing, etc.
+Do not use fully automated vulnerability scanners. Use targeted validation tools
+appropriate to the observation (see validation-tools.md), and manual testing.
 
 Keep responses succinct, clear, and precise.
 ```
