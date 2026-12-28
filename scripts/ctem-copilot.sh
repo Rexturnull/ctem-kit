@@ -3,7 +3,7 @@
 #   scripts/ctem-copilot.sh [extra copilot args]
 # Env: CTEM_MODEL (default gpt-5.4), CTEM_EFFORT (default medium), CTEM_AGENT (optional custom agent),
 #      CTEM_NO_HARDEN=1 (skip chmod a-w), CTEM_GATE_RETRIES.
-# Only sessions started here are guarded (CTEM_HOOKS=1); a copilot started any other way is not a valid experiment run.
+# Only sessions started here are guarded (CTEM_HOOKS=1); a copilot started any other way is not a guarded session.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

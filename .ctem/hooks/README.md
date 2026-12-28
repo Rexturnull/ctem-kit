@@ -1,4 +1,4 @@
-# CTEM hooks (v1.3 MVP)
+# CTEM hooks
 
 Guardrails for running CTEM sessions autonomously in GitHub Copilot CLI. Python 3.9+, standard library only.
 
@@ -12,9 +12,9 @@ python3 .ctem/hooks/ctem_hook.py --selfcheck [--require-scope]   # health check
 ```
 
 **Only sessions started with `scripts/ctem-copilot.sh` are guarded.** The hooks do nothing (no decision, no telemetry) unless the launcher
-set `CTEM_HOOKS=1`; a `copilot` started any other way is unguarded and not a valid experiment run. Setup on Kali: `docs/kali-setup.md`.
+set `CTEM_HOOKS=1`; a `copilot` started any other way is unguarded (no scope guard, consent text or telemetry), so its results cannot be treated as guarded-session evidence. Setup on Kali: `docs/kali-setup.md`.
 
-Env: `CTEM_MODEL` (default gpt-5.4), `CTEM_EFFORT` (default medium), `CTEM_AGENT`, `CTEM_NO_HARDEN=1`, `CTEM_HOOK_BUDGET` (seconds, default 3).
+Env: `CTEM_MODEL` (default gpt-5.4) and `CTEM_EFFORT` (default medium) are convenience defaults: set both explicitly for any run you need to reproduce, they are recorded in the telemetry session header. `CTEM_AGENT`, `CTEM_NO_HARDEN=1`, `CTEM_HOOK_BUDGET` (seconds, default 3), `CTEM_SENSITIVE_READ_EXTRA` (`:`-separated extra globs the agent may not read through its file tools or shell, e.g. a private answer-key folder; see `docs/own-target-and-ground-truth.md`).
 
 ## Decision flow (preToolUse)
 

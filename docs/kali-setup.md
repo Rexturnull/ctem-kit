@@ -1,11 +1,11 @@
-# Kali Linux (arm64) setup for ctem-kit v1.3
+# Kali Linux (arm64) setup for the ctem-kit guarded launcher
 
 Copilot CLI runs on the same Kali VM as the scanners (nmap, nuclei). This page was written from the documentation and
 checked on macOS only; run `--selfcheck` on the VM before the first session.
 
 > **Only sessions started with `scripts/ctem-copilot.sh` are guarded.** The hooks do nothing unless the launcher set
 > `CTEM_HOOKS=1`. A `copilot` started any other way has no scope guard, no consent text and no telemetry, and is
-> **not a valid experiment run**.
+> not a guarded session.
 
 ## 1. Prerequisites
 
@@ -28,23 +28,23 @@ copilot --version
 
 Alternative with npm (needs Node.js): `npm install -g @github/copilot@1.0.129`.
 
-Pin the version used in the experiment and write it down: the launcher records `copilot --version` in the telemetry
-`session_header`. Use the same version for every run. Sources: <https://github.com/github/copilot-cli#installation>.
+Pin the Copilot CLI version you use for a study and write it down: the launcher records `copilot --version` in the telemetry
+`session_header`. Use the same version for every run of that study. Sources: <https://github.com/github/copilot-cli#installation>.
 
 ## 3. Disable auto-update
 
-The launcher always passes `--no-auto-update`, so the pinned version stays. Do not run `copilot update` during an experiment.
+The launcher always passes `--no-auto-update`, so the pinned version stays. Do not run `copilot update` in the middle of a study.
 Upgrading is a deliberate step: change the pinned `VERSION`, re-run the fault-injection tests, record the new version.
 
 ## 4. Log in
 
-Run `copilot` once outside the experiment and use `/login` (or set a fine-grained PAT with "Copilot Requests" in
+Run `copilot` once outside the launcher and use `/login` (or set a fine-grained PAT with "Copilot Requests" in
 `GH_TOKEN`). The launcher uses an isolated `COPILOT_HOME`, so if you log in with `/login` there, do it from inside
 a launcher session once. A PAT in `GH_TOKEN` works without that.
 
 ## 5. Model and reasoning effort
 
-The experiment model is GPT-5.4 at medium reasoning effort. The launcher pins both:
+The launcher pins one model and one reasoning effort per session (defaults: `gpt-5.4`, `medium`; set `CTEM_MODEL` and `CTEM_EFFORT` to use others):
 
 - `--model "$CTEM_MODEL"` (default `gpt-5.4`) and `--reasoning-effort "$CTEM_EFFORT"` (default `medium`);
 - the same values are written to the isolated `config.json` (`model`, `effortLevel`);
@@ -79,7 +79,7 @@ refuses to start.
 ```bash
 CTEM_HOOKS=1 CTEM_RUN_DIR=/tmp/ctem-selfcheck CTEM_MODEL=gpt-5.4 CTEM_EFFORT=medium \
   python3 .ctem/hooks/ctem_hook.py --selfcheck --require-scope
-python3 tests/hooks/test_fault_injection.py     # 32 synthetic scenarios, no network
+python3 tests/hooks/test_fault_injection.py     # synthetic scenarios, no network
 scripts/ctem-copilot.sh                         # interactive; preflight runs again inside
 ```
 
