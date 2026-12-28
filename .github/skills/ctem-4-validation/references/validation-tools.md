@@ -25,18 +25,27 @@ Use the least intrusive way to read the protocol's own self-description: the ban
 # Banner and version detection
 nmap -sV -p <port> --version-intensity 9 <target>
 
-# Raw banner / capability read (replace the protocol verb with the one the protocol defines for "capabilities" or "help")
+# Read-only banner capture: connect and wait, send nothing
 nc -nv <target> <port>
 ```
 
+**Consent class**: only reading what the service volunteers (connect, wait, read the banner or greeting) is scan-class. Sending any verb, command or data (including a capability or help request) is attack-class and needs individual consent with the plain-language disclosure.
+
+**Getting the protocol's verbs when the protocol is unfamiliar**, in this order:
+1. Use the banner or greeting already present in the scan output.
+2. Use the vendor's documentation, or ask the user.
+3. As a last resort, send one empty line and read the error reply (attack-class, individual consent).
+
+If none of these yields a verb, do not guess: record what was observed, mark the hypothesis `inconclusive`, and use `accept-gap` if nothing further can be tested.
+
 Each distinct advertised capability that could matter becomes an observation, and each observation yields one or more testable hypotheses (new Hyp IDs) in the ledger.
 
-### 1.2 Ask the generic authentication questions
+### 1.2 Ask the authentication questions the observations raise
 
-These are the same questions for every service, not per-service rules:
+Ask these only when the advertised capabilities, banner or responses indicate the relevant behaviour, and in whatever order the evidence suggests (a version-specific advisory may come first, a login prompt may make credential handling relevant first). There is no fixed sequence.
 
 1. Which authentication modes does the service say it accepts (from the advertised capabilities)?
-2. Does it allow any access without authenticating at all? If so, what is reachable, and is it read-only or writable?
+2. Where the capabilities or prompts suggest some operations may be available without authenticating: which are, and are they read-only or writable?
 3. Does it enforce authentication on every operation it advertises, or only on some?
 
 Answer them with the smallest probe the protocol allows (for example a single unauthenticated request for the advertised "list" or "status" operation). Record the response verbatim.
@@ -46,6 +55,7 @@ Answer them with the smallest probe the protocol allows (for example a single un
 When the banner or capability output names a product and version, take that exact string and search public vulnerability sources (the vendor's advisories, the national vulnerability database, the product's changelog) for entries that apply to exactly that version. Never infer a vulnerability from the product family alone.
 
 - If an advisory applies, read how the advisory says it can be verified and choose the **least intrusive** check that distinguishes "vulnerable" from "fixed" (a version/behaviour check before any payload).
+- **If public sources cannot be reached** (no network, or the fetch is blocked): do not guess. Mark the version hypothesis `inconclusive` with the reason "public sources unavailable", test what does not depend on the version using the observation-driven checks above, and ask the user to supply the relevant advisory text.
 - If the advisory describes a state-changing proof of concept, it is attack-class: obtain individual consent first.
 - If no advisory applies to the exact version, record the hypothesis as `ruled-out` only if a direct check says so; otherwise leave it `untested` or `inconclusive`.
 
