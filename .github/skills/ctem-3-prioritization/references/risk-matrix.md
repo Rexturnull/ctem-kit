@@ -91,7 +91,7 @@ Three qualitative levels, assessed per exposure:
 **Assessment guidelines:**
 - For exposures **with CVE**: Classify based on publicly available CVE information (NVD, vendor advisories, CISA KEV).
 - For exposures **without CVE** (misconfigurations, information-disclosures, outdated-software): Classify based on the nature of the exposure:
-  - Default credentials or known-weak configurations → typically `poc-available` (tools readily exploit these)
+  - Default credentials or known-weak configurations → classify by whether public tooling or documentation already describes abusing them (`poc-available`) or not
   - Information disclosures (version banners, directory listings) → typically `theoretical` (information alone is not directly exploitable)
   - Outdated software without specific CVE → typically `theoretical` unless known exploit campaigns target that version range
 

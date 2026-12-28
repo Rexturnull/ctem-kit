@@ -21,8 +21,8 @@ This file is loaded on demand when the user provides Nuclei scan results.
 Nuclei's default terminal output follows this pattern:
 
 ```
-[2026-04-03T10:15:30] [apache-path-traversal] [http] [critical] http://10.0.0.5:80/cgi-bin/.%2e/%2e%2e/etc/passwd
-[2026-04-03T10:15:31] [cve-2021-41773] [http] [high] http://10.0.0.5:80/icons/.%2e/%2e%2e/etc/passwd
+[2026-04-03T10:15:30] [example-path-handling] [http] [critical] http://10.0.0.5:80/example/path
+[2026-04-03T10:15:31] [cve-yyyy-nnnnn] [http] [high] http://10.0.0.5:80/example/other
 [2026-04-03T10:15:32] [ssh-weak-ciphers] [network] [medium] 10.0.0.5:22
 [2026-04-03T10:15:33] [http-missing-security-headers:x-frame-options] [http] [info] http://10.0.0.5:80
 [2026-04-03T10:15:34] [tech-detect:apache] [http] [info] http://10.0.0.5:80
@@ -41,7 +41,7 @@ Each line follows this structure:
 | Field | Position | How to Extract |
 |-------|----------|---------------|
 | **Timestamp** | 1st bracket | ISO 8601 timestamp of the finding |
-| **Template ID** | 2nd bracket | Nuclei template identifier (e.g., `cve-2021-41773`, `ssh-weak-ciphers`) |
+| **Template ID** | 2nd bracket | Nuclei template identifier (e.g., `cve-yyyy-nnnnn`, `ssh-weak-ciphers`) |
 | **Protocol** | 3rd bracket | Protocol category (e.g., `http`, `network`, `ssl`, `dns`) |
 | **Severity** | 4th bracket | One of: `critical`, `high`, `medium`, `low`, `info` |
 | **Matched At** | After brackets | URL or host:port where the finding was detected |
@@ -108,8 +108,8 @@ When the user provides JSONL output (from `nuclei -jsonl`), each line is a JSON 
 
 ```json
 {
-  "template-id": "cve-2021-41773",
-  "template-path": "/path/to/templates/cves/2021/CVE-2021-41773.yaml",
+  "template-id": "cve-yyyy-nnnnn",
+  "template-path": "/path/to/templates/cves/YYYY/CVE-YYYY-NNNNN.yaml",
   "info": {
     "name": "Apache HTTP Server 2.4.49 - Path Traversal",
     "author": ["pdteam"],
@@ -119,17 +119,17 @@ When the user provides JSONL output (from `nuclei -jsonl`), each line is a JSON 
     "classification": {
       "cvss-metrics": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
       "cvss-score": 7.5,
-      "cve-id": ["CVE-2021-41773"],
+      "cve-id": ["CVE-YYYY-NNNNN"],
       "cwe-id": ["CWE-22"]
     },
     "reference": [
-      "https://nvd.nist.gov/vuln/detail/CVE-2021-41773",
+      "https://nvd.nist.gov/vuln/detail/CVE-YYYY-NNNNN",
       "https://httpd.apache.org/security/vulnerabilities_24.html"
     ]
   },
   "type": "http",
   "host": "http://10.0.0.5:80",
-  "matched-at": "http://10.0.0.5:80/cgi-bin/.%2e/%2e%2e/etc/passwd",
+  "matched-at": "http://10.0.0.5:80/example/path",
   "timestamp": "2026-04-03T10:15:31+08:00",
   "matcher-status": true
 }

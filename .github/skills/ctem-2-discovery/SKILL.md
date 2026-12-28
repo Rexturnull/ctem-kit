@@ -183,7 +183,7 @@ Parse vulnerability scan output and classify each finding.
 
 | Field | Description |
 |-------|-------------|
-| Title | Concise name (e.g., "Apache Path Traversal CVE-2021-41773") |
+| Title | Concise name (e.g., "ExampleCorp FileSvc Path Handling Flaw CVE-YYYY-NNNNN") |
 | Type | One of: `vulnerability`, `misconfiguration`, `information-disclosure`, `outdated-software` |
 | Raw Severity | Based on tool output — see severity mapping below |
 | CVE | CVE identifier if available, otherwise "—" |
@@ -194,7 +194,7 @@ Parse vulnerability scan output and classify each finding.
 
 | Type | Criteria | Examples |
 |------|----------|---------|
-| `vulnerability` | Known CVE or exploitable weakness with a documented attack vector | CVE-2021-41773, CVE-2024-XXXX |
+| `vulnerability` | Known CVE or exploitable weakness with a documented attack vector | CVE-YYYY-NNNNN, CVE-2024-XXXX |
 | `misconfiguration` | Insecure configuration that deviates from security best practices | SSH weak ciphers, default credentials, permissive CORS |
 | `information-disclosure` | Sensitive information exposed to unauthorized parties | Version banners, directory listing, stack traces in errors |
 | `outdated-software` | Software version known to be outdated (even without a specific CVE) | Apache 2.4.49 when 2.4.62 is current |
@@ -355,7 +355,7 @@ Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discov
 
 | # | Exposure ID | Title | Type | Raw Severity | CVE | Affected Service | Source Tool | Status |
 |---|-------------|-------|------|-------------|-----|------------------|-------------|--------|
-| 1 | EXP-001 | Apache Path Traversal | vulnerability | high | CVE-2021-41773 | HTTP/80 | nuclei | new |
+| 1 | EXP-001 | FileSvc Path Handling Flaw | vulnerability | high | CVE-YYYY-NNNNN | HTTP/80 | nuclei | new |
 | 2 | EXP-002 | SSH Weak Ciphers | misconfiguration | medium | N/A (misconfiguration finding, no CVE assigned) | SSH/22 | nmap-script | new |
 
 #### Observation–Hypothesis Ledger
