@@ -318,7 +318,8 @@ def classify(eff, rules, cwd, read_text=None):
 
 
 LEDGER_CLI = "scripts/ctem-ledger.py"
-LEDGER_SUBCOMMANDS = ("scope", "add", "update-status", "snapshot", "check", "render-md")
+# init only creates a missing ledger, archive only copies it; neither runs anything or touches the network.
+LEDGER_SUBCOMMANDS = ("init", "scope", "add", "supersede", "update-status", "snapshot", "check", "render-md", "archive")
 
 
 def _ledger_cli_verdict(texts):
