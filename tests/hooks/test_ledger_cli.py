@@ -193,6 +193,25 @@ class StopGate(CliCase):
         self.assertIn("ctem-ledger.py", claimed[0][1])
         self.assertNotIn("ctem-state.md", claimed[0][1])
 
+    def test_new_session_after_init_archive_starts_with_clean_hook_state(self):
+        from ctem_hooks import ledger_checks
+        self.start("S-1")
+        self.cli("snapshot", "--phase", "Discovery")
+        saved = dict(os.environ)
+        os.environ.update(self.env, CTEM_LEDGER=self.ledger)
+        try:
+            self.assertIsNone(ledger_checks.validate_if_changed())
+            self.assertEqual(ledger_checks.ledger_blockers(self.PHASES % "completed", {}), [])
+            self.cli("init", "--archive", "--session", "S-2", "--host", "10.0.0.5")
+            self.cli("scope", "--key", KEY, "--state", "open", "--probe-ref", REF)
+            self.cli("add", "--service-key", KEY, "--observation", "Banner OpenSSH_8.9p1 on connect",
+                     "--hypothesis", "Password guessing may succeed", "--source-ref", REF)
+            self.assertIsNone(ledger_checks.validate_if_changed())
+            self.assertEqual(ledger_checks.ledger_blockers(self.PHASES % "in_progress", {}), [])
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
     def test_invalid_ledger_blocks_even_mid_phase(self):
         self.start()
         doc = self.doc()

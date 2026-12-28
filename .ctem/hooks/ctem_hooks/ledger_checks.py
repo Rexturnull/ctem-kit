@@ -7,14 +7,29 @@ from . import ledger, registration_gate, telemetry
 MAX_LISTED = 12
 
 
-def _context(state_text=None):
+def _read(name, sid):
+    """Hook state is keyed to the ledger sessionId, so a new session starts clean."""
+    st = telemetry.read_state(name) or {}
+    return st if sid and st.get("sid") == sid else {}
+
+
+def _write(name, sid, **values):
+    def fn(st):
+        if st.get("sid") != sid:
+            st.clear()
+            st["sid"] = sid
+        st.update(values)
+    telemetry.update_state(name, fn)
+
+
+def _context(state_text=None, sid=None):
     lock = None
     try:
         from .scope import Scope
         lock = Scope.load()
     except Exception:  # noqa: BLE001 - a broken lock is reported by selfcheck, not here
         lock = None
-    head = telemetry.read_state("ledger_head") or None
+    head = _read("ledger_head", sid) or None
     return ledger.Context(lock=lock, head=head or None, state_text=state_text)
 
 
@@ -36,26 +51,27 @@ def validate_if_changed():
     except OSError:
         return None
     sig = hashlib.sha256(raw).hexdigest()
-    seen = telemetry.read_state("ledger_seen") or {}
+    doc, violations = ledger.load_ledger(path)
+    sid = doc.get("sessionId") if isinstance(doc, dict) else None
+    seen = _read("ledger_seen", sid)
     if seen.get("sig") == sig:
         return None
-    doc, violations = ledger.load_ledger(path)
     phase_checked = None
     if doc is not None:
-        ctx = _context()
+        ctx = _context(sid=sid)
         # A newly appended snapshot is a phase-completion claim: apply that phase's acceptance.
         snaps = doc.get("snapshots") if isinstance(doc.get("snapshots"), list) else []
         phase = snaps[-1].get("phase") if snaps and len(snaps) > int(seen.get("snaps", 0)) and isinstance(snaps[-1], dict) else None
         violations = ledger.validate(doc, ctx, phase=phase)
         phase_checked = phase
         if not violations and snaps:
-            telemetry.update_state("ledger_head", lambda st: st.update({"seq": snaps[-1]["seq"], "digest": snaps[-1]["digest"]}))
+            _write("ledger_head", sid, seq=snaps[-1]["seq"], digest=snaps[-1]["digest"])
     nsnaps = len(doc["snapshots"]) if doc and isinstance(doc.get("snapshots"), list) else 0
-    telemetry.update_state("ledger_seen", lambda st: st.update({"sig": sig, "snaps": nsnaps if not violations else seen.get("snaps", 0)}))
+    _write("ledger_seen", sid, sig=sig, snaps=nsnaps if not violations else seen.get("snaps", 0))
     cov = None
     if doc is not None and not violations:
         try:
-            cov = ledger.coverage(doc, _context())
+            cov = ledger.coverage(doc, _context(sid=sid))
         except Exception:  # noqa: BLE001
             cov = None
     telemetry.log("ledger_validation", ok=not violations, count=len(violations), codes=sorted(set(c for c, _ in violations)),
@@ -92,12 +108,13 @@ def ledger_blockers(text, payload):
     doc, violations = ledger.load_ledger(path)
     if doc is None:
         return violations
-    gated = (telemetry.read_state("ledger_gate") or {}).get("snaps", 0)
+    sid = doc.get("sessionId")
+    gated = _read("ledger_gate", sid).get("snaps", 0)
     phase = claimed_phase(doc, text, gated)
-    ctx = _context(state_text=text)
+    ctx = _context(state_text=text, sid=sid)
     out = ledger.validate(doc, ctx, phase=phase, with_exposures=phase is not None)
     if phase and not out:
-        telemetry.update_state("ledger_gate", lambda st: st.update({"snaps": len(doc.get("snapshots") or [])}))
+        _write("ledger_gate", sid, snaps=len(doc.get("snapshots") or []))
     return out
 
 
