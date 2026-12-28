@@ -192,6 +192,17 @@ def key_host(key):
     return m.group("host") if m else None
 
 
+_SESSION_ROW = re.compile(r"^\|\s*Session ID\s*\|\s*(.*?)\s*\|\s*$", re.M)
+
+
+def state_session_id(text):
+    """Session ID written in ctem-state.md, or None while it is unset or still the template placeholder."""
+    m = _SESSION_ROW.search(text or "")
+    if not m or not m.group(1) or m.group(1).startswith("*("):
+        return None
+    return m.group(1)
+
+
 def _norm_text(s):
     return re.sub(r"\s+", " ", re.sub(r"[^\w\s/]", " ", s.lower())).strip()
 
@@ -399,6 +410,10 @@ def check_semantics(doc, ctx):
     p = canonical_host_problem(host)
     if p:
         v.append(("target_host", "target.host %s: %s" % (host, p)))
+    sid = state_session_id(ctx.state_text)
+    if sid is not None and sid != doc["sessionId"]:
+        v.append(("session_mismatch", "ledger sessionId %s does not match Session ID %s in ctem-state.md; archive the old ledger with "
+                  "'ctem-ledger.py archive' and start the new one with 'ctem-ledger.py init --archive --session %s --host <host>'" % (doc["sessionId"], sid, sid)))
     inv = {}
     for e in doc["scope"]:
         k = e["serviceKey"]

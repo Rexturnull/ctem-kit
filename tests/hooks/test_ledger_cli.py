@@ -67,5 +67,37 @@ class Supersede(CliCase):
         self.cli(*args, ok=False)
 
 
+class Archive(CliCase):
+    def write_state(self, sid):
+        with open(self.state, "w") as f:
+            f.write("| Field | Value |\n|---|---|\n| Session ID | %s |\n| Current Phase | Discovery |\n" % sid)
+
+    def test_archive_copies_and_init_archive_starts_fresh(self):
+        self.start("S-1")
+        self.cli("archive")
+        arch = os.path.join(self.root, "reports", "sessions", "S-1.ledger.json")
+        with open(arch) as f:
+            self.assertEqual(json.load(f), self.doc())
+        self.cli("archive", ok=False)
+        self.cli("init", "--session", "S-2", "--host", "10.0.0.5", ok=False)
+        self.cli("init", "--archive", "--session", "S-2", "--host", "10.0.0.5")
+        d = self.doc()
+        self.assertEqual((d["sessionId"], d["rows"], d["snapshots"]), ("S-2", [], []))
+        self.assertTrue(os.path.exists(arch))
+
+    def test_session_id_must_match_ctem_state(self):
+        self.write_state("S-2")
+        self.cli("init", "--session", "S-1", "--host", "10.0.0.5", ok=False)
+        self.cli("init", "--session", "S-2", "--host", "10.0.0.5")
+        self.write_state("S-3")
+        p = self.cli("check", ok=False)
+        self.assertIn("session_mismatch", p.stdout)
+
+    def test_unset_state_session_is_ignored(self):
+        self.write_state("*(initialized by coordinator)*")
+        self.cli("init", "--session", "S-1", "--host", "10.0.0.5")
+        self.cli("check")
+
+
 if __name__ == "__main__":
     unittest.main()

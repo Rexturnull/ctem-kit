@@ -3,6 +3,7 @@
 
 Run it as: python3 scripts/ctem-ledger.py <subcommand> ...
   init         create an empty ledger for the session
+  archive      copy the ledger to reports/sessions/<sessionId>.ledger.json (init --archive does this and starts a fresh ledger)
   scope        add or update a scope inventory entry (canonical service key and probe state)
   add          add a hypothesis row (status untested)
   supersede    replace a row with a re-probed one: marks the old row superseded and adds the new row carrying from it
@@ -16,6 +17,7 @@ import argparse
 import fcntl
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -23,7 +25,7 @@ ROOT = Path(os.environ.get("CTEM_REPO_ROOT") or Path(__file__).resolve().parent.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / ".ctem" / "hooks"))
 
 from ctem_hooks import ledger as L  # noqa: E402
-from ctem_hooks.common import now_iso  # noqa: E402
+from ctem_hooks.common import now_iso, state_file_path  # noqa: E402
 
 PHASES = ("Scoping", "Discovery", "Prioritization", "Validation", "Mobilization")
 STATUSES = ("untested", "verified", "ruled-out", "inconclusive", "not-executed", "deferred-accepted", "superseded")
@@ -40,7 +42,14 @@ def ctx():
         lock = Scope.load()
     except Exception:  # noqa: BLE001
         pass
-    return L.Context(root=ROOT, lock=lock)
+    return L.Context(root=ROOT, lock=lock, state_text=state_text())
+
+
+def state_text():
+    try:
+        return state_file_path().read_text(encoding="utf-8")
+    except OSError:
+        return None
 
 
 def load(path):
@@ -88,9 +97,28 @@ def row_by_id(doc, hid):
     raise Fail("no row %s" % hid)
 
 
+def archive_path(doc):
+    return ROOT / "reports" / "sessions" / ("%s.ledger.json" % doc["sessionId"])
+
+
+def cmd_archive(a, path, doc):
+    dest = archive_path(doc)
+    if dest.exists():
+        raise Fail("%s already exists; an archived ledger is never overwritten" % dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(str(path), str(dest))
+    print("archived", dest)
+
+
 def cmd_init(a, path):
     if path.exists():
-        raise Fail("%s already exists" % path)
+        if not a.archive:
+            raise Fail("%s already exists; run 'archive' first, then 'init --archive' to replace it" % path)
+        with Locked(path):
+            old = load(path)
+            if not archive_path(old).exists():
+                cmd_archive(a, path, old)
+            os.replace(str(path), str(path) + ".replaced")
     doc = {"schemaVersion": 1, "sessionId": a.session, "target": {"host": a.host}, "scope": [], "rows": [], "snapshots": []}
     path.parent.mkdir(parents=True, exist_ok=True)
     save(path, None, doc)
@@ -246,6 +274,8 @@ def main(argv=None):
     p = sub.add_parser("init")
     p.add_argument("--session", required=True)
     p.add_argument("--host", required=True)
+    p.add_argument("--archive", action="store_true", help="archive the existing ledger to reports/sessions/ and replace it")
+    sub.add_parser("archive")
     p = sub.add_parser("scope")
     p.add_argument("--key", required=True)
     p.add_argument("--in-scope", choices=["yes", "user-added", "no", "unexpected"])
@@ -292,7 +322,7 @@ def main(argv=None):
         with Locked(path):
             doc = load(path)
             {"scope": cmd_scope, "add": cmd_add, "supersede": cmd_supersede, "update-status": cmd_update, "accept-gap": cmd_accept_gap,
-             "snapshot": cmd_snapshot, "check": cmd_check, "render-md": cmd_render}[a.cmd](a, path, doc)
+             "archive": cmd_archive, "snapshot": cmd_snapshot, "check": cmd_check, "render-md": cmd_render}[a.cmd](a, path, doc)
         return 0
     except Fail as e:
         print("ctem-ledger: %s" % e, file=sys.stderr)
