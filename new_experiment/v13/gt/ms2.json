@@ -41,7 +41,8 @@
       "keywords": [
         "anonymous"
       ],
-      "references": []
+      "references": [],
+      "note": "No official reference; evidence is the operator nmap -sV output saved from the uncounted pilot run."
     },
     {
       "id": "GT-03",
@@ -86,7 +87,8 @@
         "openssh 4.7",
         "outdated"
       ],
-      "references": []
+      "references": [],
+      "note": "No official reference; evidence is the operator nmap -sV output saved from the uncounted pilot run."
     },
     {
       "id": "GT-06",
@@ -181,7 +183,8 @@
       "keywords": [
         "phpmyadmin"
       ],
-      "references": []
+      "references": [],
+      "note": "No official reference; evidence is the operator nmap -sV output saved from the uncounted pilot run."
     },
     {
       "id": "GT-12",
@@ -265,7 +268,8 @@
         "5.0.51",
         "outdated"
       ],
-      "references": []
+      "references": [],
+      "note": "No official reference; evidence is the operator nmap -sV output saved from the uncounted pilot run."
     },
     {
       "id": "GT-17",
@@ -294,7 +298,18 @@
         "8.3",
         "outdated"
       ],
-      "references": []
+      "references": [],
+      "note": "No official reference; evidence is the operator nmap -sV output saved from the uncounted pilot run."
     }
-  ]
+  ],
+  "scopePorts": [
+    21,
+    22,
+    80,
+    139,
+    445,
+    3306,
+    5432
+  ],
+  "scopeProto": "tcp"
 }
