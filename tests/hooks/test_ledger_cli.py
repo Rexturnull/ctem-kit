@@ -99,5 +99,21 @@ class Archive(CliCase):
         self.cli("check")
 
 
+class Filler(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, os.path.join(REPO, ".ctem", "hooks"))
+        from ctem_hooks import ledger
+        self.f = ledger.is_filler
+
+    def test_real_text_with_filler_words_passes(self):
+        for t in ("port open, no data returned", "Login probe returned no results", "Unknown service banner seen on connect",
+                  "Tested auth list and none offered"):
+            self.assertFalse(self.f(t), t)
+
+    def test_whole_or_leading_filler_is_flagged(self):
+        for t in ("none", "N/A", "Unknown", "insufficient data", "Not tested yet", "no results.", "insufficient data to decide"):
+            self.assertTrue(self.f(t), t)
+
+
 if __name__ == "__main__":
     unittest.main()

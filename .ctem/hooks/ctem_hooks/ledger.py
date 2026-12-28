@@ -213,8 +213,9 @@ def is_filler(text, service_key=None):
         return True
     if n in FILLER_PHRASES:
         return True
-    words = n.split()
-    if len(words) <= 6 and any(p in n for p in FILLER_PHRASES if len(p) > 3):
+    # A multi-word filler phrase that opens the text counts when at most three words follow it
+    # ("not tested yet"); a phrase merely contained in a longer sentence is real content.
+    if any(" " in p and n.startswith(p + " ") and len(n[len(p):].split()) <= 3 for p in FILLER_PHRASES):
         return True
     if service_key:
         m = KEY_RE.match(service_key)
