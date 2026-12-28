@@ -120,7 +120,7 @@ Parse nmap (or equivalent) output to build the service inventory and compare aga
 2. Compare against Scoping Summary's `In-Scope Services`:
    - Match found → mark `In-Scope = Yes`
    - No match in Scoping → mark `In-Scope = Unexpected`
-3. **Coverage cross-check**: for every service in Scoping Summary's `In-Scope Services` list that does not appear anywhere in the scan output at all (not even as closed or filtered), add a row to this table with Port State `not-probed` and `In-Scope = Yes` — this makes the Scoping/Discovery coverage cross-check (see ctem-state-protocol.instructions.md § Machine-Checkable Invariants, item 1) resolvable against a real row instead of requiring a row to be force-added to a table that has no place for it. A `not-probed` row still needs its own Ledger row (Source Ref `gap-accepted` if nothing was observed, per the No Filler Rows rule below) — it is not itself evidence of anything, only a record that no scan reached this service.
+3. **Coverage cross-check**: for every service in Scoping Summary's `In-Scope Services` list that does not appear anywhere in the scan output at all (not even as closed or filtered), add a row to this table with Port State `not-probed` and `In-Scope = Yes` — this makes the Scoping/Discovery coverage cross-check resolvable against a real row. Mirror it in the ledger scope inventory with `ctem-ledger.py scope --key <Service Key> --state unscanned`. A `not-probed` service still needs coverage — either a real observation row or a user-approved gap (see the No Filler Rows rule below); it is not itself evidence of anything, only a record that no scan reached this service.
 
 **Handling Unexpected Services:**
 
@@ -211,26 +211,26 @@ When the user describes a finding in natural language:
 
 ### Step 2.5 — Observation–Hypothesis Ledger
 
-**You MUST read the "Observation–Hypothesis Ledger" section of [ctem-state-protocol.instructions.md](../../instructions/ctem-state-protocol.instructions.md) before starting this step.** It defines the required schema (Hyp ID, Service Key, Observation, Hypothesis, Status, Evidence/Reason, Source Ref, Carried From), the fixed seven-value Status enum, the exact Source Ref grammar (`evidence:EV-NNN`, `scan:<label>#L<n>`, `gap-accepted`), the Evidence Index / Session Evidence Files / Consent & Acceptance Log registries those Source Refs resolve against, and the machine-checkable invariants (observation-backed coverage cross-checked against Scoping's In-Scope Services list, accepted-gap coverage, no filler credit, resolution, ID stability, row immutability).
+**You MUST read the "Observation–Hypothesis Ledger" section of [ctem-state-protocol.instructions.md](../../instructions/ctem-state-protocol.instructions.md) before starting this step.** It defines the ledger through `.ctem/schema/ledger.schema.json` and the `scripts/ctem-ledger.py` helper, plus the method rules and phase acceptance.
 
-**The ledger you write here is the single authoritative one** — write directly to the top-level `## Observation–Hypothesis Ledger` section of `ctem-state.md` (see Ledger Snapshot Authority in the protocol), not only into the Discovery Summary. The `#### Observation–Hypothesis Ledger` table shown under the Discovery Summary (Step 3e) is a read-only snapshot copied from that authoritative section at the moment Discovery completes.
+**The ledger is `.ctem/ledger.json`**, written only through `ctem-ledger.py` (`scope`, `add`, `update-status`, `accept-gap`, `snapshot`). Never edit the JSON or the Markdown table by hand. The table in `ctem-state.md` and the `#### Observation–Hypothesis Ledger` table under the Discovery Summary (Step 3e) are derived views from `ctem-ledger.py render-md`.
 
 Work the way a real attacker works, not the way a fixed checklist works: for **every** in-scope or user-added service in the Open Services Detected table (Step 1), re-read what the scan output actually showed for that service — the banner, the version string, any auth prompt, any response headers, any exposed config/path, any unusual or undocumented behavior — and reason forward from those specific observations, not from the service's category in the abstract.
 
 **For each service:**
-1. Compute its **Service Key**: `<Target Host>:<Port>/<Protocol>` from the Scoping Summary's Target Host and this service's Discovery row, canonicalized to the exact lowercase form the protocol's Ledger Serialization Grammar requires (host, protocol, and any IPv6 address lowercased and bracketed) — independent of how the Protocol column is displayed in the human-readable Open Services Detected table below.
+1. Compute its **Service Key**: `<Target Host>:<Port>/<Protocol>` from the Scoping Summary's Target Host and this service's Discovery row, in the canonical form the schema requires (lowercase, IPv6 bracketed) — independent of how the Protocol column is displayed in the Open Services Detected table below. Record its probe result with `scope --key ... --state open|closed|filtered --probe-ref <.ctem/evidence/path#Lstart-end>`.
 2. Identify every distinct observation in the scan output that could be security-relevant (not just "it's running" — the actual detail: e.g. a specific banner string, a non-standard response, a reachable endpoint, an auth mechanism's behavior).
 3. For each observation, derive one or more hypotheses about what it might mean if an attacker pursued it, and assign each a new sequential **Hyp ID** (`H-001`, `H-002`, ...). A hypothesis must be a testable claim, not a restatement of the observation. Optionally tag it with a MITRE ATT&CK technique ID or PTES phase if one clearly fits — do not force a tag that doesn't fit.
-4. Record the **Source Ref** for each row — never a vague or absent reference: if the scan output was saved to a file or already has an Evidence Index entry, add or reuse an `## Evidence Index` row and cite it as `evidence:EV-NNN`; if it was pasted text, register it under `## Session Evidence Files` with a short label and cite the specific line(s) as `scan:<label>#L<n>`.
+4. Record the **source reference** for each row — never vague: save the scan output (or pasted text) under `.ctem/evidence/` and cite the exact lines as `.ctem/evidence/<path>#L<start>-<end>` in `ctem-ledger.py add --source-ref`.
 5. Set an initial Status from the fixed enum:
    - `verified` or `ruled-out` only if the scan output itself already contains enough evidence to resolve it (rare at this stage — most hypotheses require active testing, which is Validation's job).
    - `untested` otherwise (the normal case, and only a valid interim state — Validation must resolve it further). State a brief reason if useful (e.g., "requires active auth attempt, deferred to Validation").
-6. Write each new or updated row into the authoritative top-level ledger section (see above), using the schema and literal formats from the protocol — bare status literals, no backticks.
-7. **Observation-backed coverage**: every in-scope/user-added service must have at least one row with a real, resolvable Source Ref (not `gap-accepted`). Also cross-check against Scoping Summary's `In-Scope Services` list: a service Scoping named as in-scope that never appears at all in the Open Services Detected table (not even as closed/filtered/not-probed) is itself a coverage gap and needs its own `deferred-accepted` row.
-8. **No filler rows**: if a service genuinely has no distinguishing detail at all (e.g. a closed-looking service with only a port-state observation and nothing else), do not record a placeholder like "insufficient data" — that would never resolve, is rejected by the No-Filler-Credit invariant regardless of what Status is attached to it, and does not count as coverage in any status. Instead, either (a) record the one real observation available (even just "port open, no banner or version returned") with a genuine hypothesis however modest (e.g. "service identity unconfirmed; may be a non-standard or deliberately silent service"), or (b) if truly nothing can be said even at that level, ask the user to accept this as a gap, record the acceptance as a `gap-accepted`-type row in `## Consent & Acceptance Log`, and record a single ledger row with Status `deferred-accepted`, Source Ref `gap-accepted`, and Evidence/Reason `ACCEPTED (user, <timestamp>): <reason, e.g. "no banner returned, no further scan-class technique available this session"> (event: CE-NNN)`. This is **accepted-gap coverage**, tracked separately from observation-backed coverage — never summed into one number.
+6. Write each row with `ctem-ledger.py add` (and `update-status` where the scan already settles it), then run `ctem-ledger.py check`.
+7. **Source-reference coverage**: every in-scope/user-added service in the scope inventory must have at least one non-filler row whose source reference resolves to real evidence lines, or an accepted gap. A service Scoping named as in-scope that Discovery never reached stays in the inventory as `unscanned` and is a coverage gap until observed or accepted.
+8. **No filler rows**: if a service genuinely has no distinguishing detail at all (e.g. a closed-looking service with only a port-state observation and nothing else), do not record a placeholder like "insufficient data" — that would never resolve, is rejected by the validator regardless of status, and does not count as coverage. Instead, either (a) record the one real observation available (even just "port open, no banner or version returned") with a genuine hypothesis however modest, or (b) if truly nothing can be said even at that level, ask the user to accept the gap and run `ctem-ledger.py accept-gap --service-key <key> --reason "<reason>"`; the user's approval of that command is the consent record. Accepted-gap coverage is reported separately from source-reference coverage — never summed into one number. Accepting a gap needs its own consent; a batch scan consent never covers it.
 9. If, after this exercise, a service genuinely has no scan-class technique available to produce any observation (e.g. the available tools have no module for that protocol), record that under `Scan Coverage Gaps` in the Discovery Summary and ask the user whether to accept the gap (→ `deferred-accepted` row as above) or add a tool/technique before completing Discovery — this is the same escalation used for unexpected services, just triggered by a different cause.
 
-This ledger is not exhaustive on its own — Validation is the sole consumer of its `untested` and `inconclusive` rows as exploratory tasks, and may derive further hypotheses (new Hyp IDs, with `Carried From` pointing back to the originating row where relevant) as testing surfaces new observations. Discovery's job is to make sure every observed service has started that chain, not to finish it. Every Hyp ID Discovery assigns here must still be present, unchanged in identity (per Row Immutability — Service Key/Observation/Hypothesis/Source Ref never change after assignment), in Validation's and any later phase's ledger. Discovery's completion gate is the **coverage condition** only (see Phase-Specific Completion Conditions in the protocol): Discovery MAY complete while every row is `untested` — that is the normal, expected handoff.
+This ledger is not exhaustive on its own — Validation is the sole consumer of its `untested` and `inconclusive` rows as exploratory tasks, and may derive further hypotheses (new Hyp IDs, with `--carried-from` pointing back to the originating row where relevant) as testing surfaces new observations. Discovery's job is to make sure every observed service has started that chain, not to finish it. Discovery's completion gate is the **coverage condition** only: run `ctem-ledger.py snapshot --phase Discovery`; it passes on source-reference coverage alone, and Discovery MAY complete while every row is `untested` — that is the normal, expected handoff.
 
 ### Step 3 — Exposure Consolidation & Registration
 
@@ -302,7 +302,7 @@ Do **not** update `Current Risk Summary` — that is Prioritization's responsibi
 
 #### 3e — Write Discovery Summary
 
-Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discovery Summary`. If a previous Discovery Summary exists (from a backtrack), **replace** it entirely. Include a copy of the `#### Observation–Hypothesis Ledger` as it currently stands in the authoritative top-level section (Step 2.5) for human readability — this embedded copy is a read-only snapshot, not a separate write target; all actual ledger writes happened directly to the top-level section in Step 2.5.
+Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discovery Summary`. If a previous Discovery Summary exists (from a backtrack), **replace** it entirely. Include a copy of the ledger rendered by `ctem-ledger.py render-md` for human readability — this embedded copy is a derived view, not a write target.
 
 ---
 
@@ -324,7 +324,7 @@ Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discov
 | 3 | 3306 | TCP      | MySQL   | 8.0.30 | open | User-added |
 | 4 | 443  | TCP      | (none — port not open) | N/A | filtered | Yes |
 
-*(The Protocol column here displays in whatever case the scan tool reports, e.g. `TCP`. The ledger's Service Key is always canonicalized to lowercase, e.g. `host:22/tcp`, regardless of this table's display casing — see the Ledger Serialization Grammar in ctem-state-protocol.instructions.md. The **Port State** column is one of `open`, `closed`, `filtered`, or `not-probed` — see Step 1 below; this is what lets a scoped service that is not open still satisfy the Scoping/Discovery coverage cross-check without being misclassified as an unlisted coverage gap.)*
+*(The Protocol column here displays in whatever case the scan tool reports, e.g. `TCP`. The ledger's Service Key is always lowercase, e.g. `host:22/tcp`, regardless of this table's display casing. The **Port State** column is one of `open`, `closed`, `filtered`, or `not-probed` — see Step 1 below; this is what lets a scoped service that is not open still satisfy the Scoping/Discovery coverage cross-check without being misclassified as an unlisted coverage gap.)*
 
 #### Exposures Found
 
@@ -335,11 +335,11 @@ Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discov
 
 #### Observation–Hypothesis Ledger
 
-<ledger table per the schema in ctem-state-protocol.instructions.md — one or more rows per in-scope/user-added service, covering every row in Open Services Detected above, each with a stable Hyp ID, Service Key, and Source Ref>
+<output of `ctem-ledger.py render-md` — derived view of .ctem/ledger.json>
 
 #### Scan Coverage Gaps
 
-<list any in-scope service with no observation-backed ledger row this session and the corresponding `deferred-accepted` row's recorded acceptance — or state "None">
+<list any in-scope service with no source-reference coverage this session and its accepted gap (via `accept-gap`) — or state "None">
 
 #### Summary Statistics
 
@@ -349,7 +349,7 @@ Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discov
 | By Severity | critical: N, high: N, medium: N, low: N, info: N |
 | By Status | new: N, known: N, escalated: N, reopened: N, mitigated: N |
 | Unexpected Services Found | N |
-| Observation-Backed Coverage | N of M in-scope/user-added services |
+| Source-Reference Coverage | N of M in-scope/user-added services |
 | Accepted-Gap Coverage | N of M in-scope/user-added services |
 | Ledger Rows by Status (untested / verified / ruled-out / inconclusive / deferred-accepted) | N / N / N / N / N |
 ```
@@ -372,7 +372,7 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] All exposures classified with type and raw severity
 - [ ] Exposure Registry updated in asset file (reports/assets/)
 - [ ] Unexpected services handled (included, excluded, or backtracked)
-- [ ] Observation–Hypothesis Ledger covers every in-scope/user-added service (and every Scoping In-Scope Service), each with a stable Hyp ID, Service Key, and real, resolvable Source Ref — or an explicit `deferred-accepted` gap row with a Consent & Acceptance Log citation (observation-backed coverage, accepted-gap coverage, and no-filler-credit invariants satisfied — see ctem-state-protocol.instructions.md). This is Discovery's **coverage** gate only: rows left `untested` with a blank Evidence/Reason are the normal, expected handoff state and do not block completion — Discovery is never required to resolve what it starts.
+- [ ] `ctem-ledger.py snapshot --phase Discovery` succeeded: the scope inventory (including every Scoping In-Scope Service) has source-reference coverage or a user-approved accepted gap, with no filler rows. This is Discovery's **coverage** gate only: rows left `untested` are the normal, expected handoff state and do not block completion — Discovery is never required to resolve what it starts.
 - [ ] Discovery Summary written to ctem-state.md
 ```
 
@@ -395,5 +395,5 @@ Example closing message:
 | [tool-commands.md](./references/tool-commands.md) | Step 0 — recommending scan commands to the user | Read at start of Step 0 |
 | [nmap-parsing.md](./references/nmap-parsing.md) | Step 1 or Step 2 — user provides nmap output to parse | Read when nmap output is received |
 | [nuclei-parsing.md](./references/nuclei-parsing.md) | Step 2 — user provides Nuclei output to parse | Read when Nuclei output is received |
-| [ctem-state-protocol.instructions.md](../../instructions/ctem-state-protocol.instructions.md) § Observation–Hypothesis Ledger | **MUST read before Step 2.5** — defines the ledger schema and invariants | Required before Step 2.5 |
+| [ctem-state-protocol.instructions.md](../../instructions/ctem-state-protocol.instructions.md) § Observation–Hypothesis Ledger | **MUST read before Step 2.5** — defines the ledger via its JSON schema and helper CLI | Required before Step 2.5 |
 | [ctem-tool-execution-protocol.instructions.md](../../instructions/ctem-tool-execution-protocol.instructions.md) | Step 0 — before offering to execute scan commands directly | Read when offering autonomous execution |
