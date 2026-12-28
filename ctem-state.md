@@ -39,15 +39,11 @@
 <!-- 此處的表格由 `ctem-ledger.py render-md` 產生，不得手寫、不得當作資料來源 -->
 <!-- 規則見 .github/instructions/ctem-state-protocol.instructions.md -->
 
-<!-- Run `python3 scripts/ctem-ledger.py render-md` and paste its output here -->
+<!-- 只替換下方兩個標記註解之間的內容；不要改動標記本身，也不要覆蓋整個檔案 -->
 
-## Consent & Acceptance Log
-
-<!-- 人類可讀的同意／拒絕／缺口接受紀錄；帳本中的 consent 參照來自 hook telemetry，不引用此表 -->
-
-| Event ID | Type | Phase | Timestamp | Actor | Description |
-|----------|------|-------|-----------|-------|--------------|
-| *(empty — rows added as consent/acceptance events occur)* | | | | | |
+<!-- ctem-ledger:begin -->
+<!-- (run `python3 scripts/ctem-ledger.py render-md` and place its output here, replacing everything between these two markers) -->
+<!-- ctem-ledger:end -->
 
 ## Transition Log
 

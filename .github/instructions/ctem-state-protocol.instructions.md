@@ -133,7 +133,7 @@ If a snapshot fails, no snapshot is written; fix the listed problems and retry. 
 
 ### Derived View in `ctem-state.md`
 
-After each ledger write that matters for a handoff, and at each phase completion, run `render-md` and place its output under `## Observation–Hypothesis Ledger`. Each Phase Summary's `#### Observation–Hypothesis Ledger` subsection is a render taken when that phase completed and is not updated afterward; later divergence from the live ledger is expected. The authoritative historical record is the hash-chained `snapshots` list in `ledger.json`, not the rendered text.
+After each ledger write that matters for a handoff, and at each phase completion, run `python3 scripts/ctem-ledger.py render-md` and put its output into `ctem-state.md` **between the `<!-- ctem-ledger:begin -->` and `<!-- ctem-ledger:end -->` marker comments** under `## Observation–Hypothesis Ledger`, replacing only what is between the markers. Use the file edit tool for that replacement; never redirect `render-md` into `ctem-state.md` (`>`), because that overwrites the whole state file. Do not hand-edit the rendered rows. Each Phase Summary's `#### Observation–Hypothesis Ledger` subsection is a render taken when that phase completed and is not updated afterward; later divergence from the live ledger is expected. The authoritative historical record is the hash-chained `snapshots` list in `ledger.json`, not the rendered text.
 
 ## State File Format
 
