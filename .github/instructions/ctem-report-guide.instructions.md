@@ -32,5 +32,6 @@ For each in-scope asset after report generation:
 
 After report and asset profiles are confirmed:
 
-- Reset `ctem-state.md` to the blank template (all phases `not_started`, logs cleared)
-- Notify the user that the session is archived and a new session can begin
+- Archive the ledger first: run `python3 scripts/ctem-ledger.py archive`, which copies `.ctem/ledger.json` to `reports/sessions/<sessionId>.ledger.json`. Confirm the archive file exists before continuing; a new session cannot run `ctem-ledger.py init` until the old ledger has been archived.
+- Reset `ctem-state.md` to the blank template (all phases `not_started`, logs cleared, the ledger block between the `ctem-ledger` markers emptied)
+- Notify the user that the session is archived and a new session can begin; the next session starts with `ctem-ledger.py init --session <new-session-id> --host <target.host>` (see Scoping)
