@@ -93,13 +93,13 @@ Append the judgment to the root task:
    | Exposure Type | Typical Sub-tasks |
    |--------------|-------------------|
    | `vulnerability` (with CVE) | Confirm service version, execute specific CVE PoC, test related variants |
-   | `misconfiguration` | Verify the misconfigured setting, test if it can be exploited, check for default states |
+   | `misconfiguration` | Verify the observed setting, compare it with the vendor-documented state, test whether it can be exploited as observed |
    | `information-disclosure` | Confirm the information is accessible, assess what is disclosed, check if it enables further attacks |
-   | `outdated-software` | Confirm version, search for version-specific exploits, test known PoCs |
+   | `outdated-software` | Confirm the version, look up that exact version in public sources, and test with the least intrusive check an applicable advisory describes |
 
 3. **Generate exploratory tasks — one per `untested` or `inconclusive` ledger row**, not one per service. For each such row:
    - Create (or reuse) a root-level "Explore `<Service Key>`" task.
-   - Add one sub-task per row, phrased as a direct test of that row's hypothesis, and cite the Hyp ID, e.g. `3.1 Test whether the custom handshake accepts the vendor default sequence (H-001) — [to-do]`.
+   - Add one sub-task per row, phrased as a direct test of that row's hypothesis, and cite the Hyp ID, e.g. `3.1 Test whether the custom handshake accepts an unauthenticated sequence (H-001) — [to-do]`.
    - Do not invent additional sub-tasks beyond what the ledger's hypotheses call for. If, while testing, a genuinely new observation surfaces (e.g. an unexpected response reveals a new attack surface), first add the new observation and hypothesis as a new ledger row (see the state protocol's Lifecycle rules), then add the corresponding VTT sub-task citing that new Hyp ID — never add a VTT task "because this service type usually also has X" without a backing observation.
 
    There is no per-service technique table: every test is derived from what was observed, using the same observation-to-hypothesis derivation for every service (details and commands in `validation-tools.md` Section 1):
@@ -127,8 +127,8 @@ This example uses an invented service and invented ledger rows to show the *patt
 
 ```
 VTT — Validation Testing Tree (Session S-002, Target: 10.10.10.5)
-1. Validate EXP-004: AcmeFlow Sync Agent Default Handshake Accepted (Adjusted: critical) — [to-do]
-   1.1 Confirm the default handshake sequence still succeeds against the live service — [to-do]
+1. Validate EXP-004: AcmeFlow Sync Agent Accepts Unauthenticated Handshake (Adjusted: critical) — [to-do]
+   1.1 Confirm the handshake without credentials still succeeds against the live service — [to-do]
    1.2 Assess what the resulting session grants access to — [to-do]
 2. Validate EXP-005: AcmeFlow Sync Agent Unauthenticated Status Endpoint (Adjusted: medium) — [to-do]
    2.1 Confirm /status is reachable without auth and capture full response — [to-do]

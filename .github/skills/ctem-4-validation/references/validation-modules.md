@@ -88,7 +88,7 @@ Rules:
 3. For every `untested` or `inconclusive` row in the Observation–Hypothesis Ledger,
    add one exploratory sub-task under the corresponding service's root task, phrased
    as a direct test of that row's hypothesis and citing its Hyp ID (e.g. "Test whether
-   the custom handshake accepts the vendor default sequence (H-001)"). Do not add a
+   the custom handshake accepts an unauthenticated sequence (H-001)"). Do not add a
    sub-task for any service type pattern that is not backed by an actual ledger row —
    the ledger is the only source of exploratory tasks, not a per-service-type checklist.
    Exclude services the user has not approved as in-scope.
