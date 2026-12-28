@@ -63,7 +63,7 @@ Before starting the Mobilization workflow:
    - Exposure Registry (full exposure records with Current Status)
    - Remediation History (check for prior unfinished actions)
    - Current Risk Summary (to be updated after mobilization)
-10. Read the authoritative top-level `## Observation–Hypothesis Ledger` section of `ctem-state.md` (see Ledger Snapshot Authority in ctem-state-protocol.instructions.md) — never an earlier phase's embedded Summary snapshot. This is for context on every exposure being remediated (e.g. which observation grounded it) and is the write target if Step 5's in-session verification surfaces a new observation.
+10. Read the ledger from `.ctem/ledger.json` (`python3 scripts/ctem-ledger.py check`, `render-md`) — never an earlier phase's rendered Summary copy. This is for context on every exposure being remediated (e.g. which observation grounded it) and is the write target (through the helper CLI only) if Step 5's in-session verification surfaces a new observation.
 
 ### First-Session Detection
 
@@ -299,9 +299,9 @@ Regulatory Context does **not** alter SLA defaults — it provides additional co
 | Concern | Where it's decided | Depends on the others? |
 |---------|--------------------|-----------------------|
 | **Fix-check itself** (did the applied fix actually work?) | This step, per-action, user-triggered | No — runs independently any time the user reports a fix |
-| **Mobilization phase completion** (6c) | Whole-phase gate: Phase Status → `completed` | Never depends on ledger resolution — a `untested` row this step appends does not block it |
-| **Snapshot versioning** (the Ledger subsection under Mobilization Summary) | Read-only copy taken at the moment of 6c's phase completion | Depends on phase completion timing only, not on fix-check outcomes individually |
-| **Gap acceptance** (`deferred-accepted` on a new row this step appends) | Its own explicit, separately-logged consent event | Only happens if the user affirmatively declines to pursue the new observation — never a default |
+| **Mobilization phase completion** (6c) | Whole-phase gate: Phase Status → `completed` | Never depends on ledger resolution — an `untested` row this step appends does not block it; the only ledger check is that fix-check results do not regress an earlier resolved status |
+| **Snapshot versioning** (`snapshot --phase Mobilization`, and the rendered Ledger subsection under Mobilization Summary) | Taken at the moment of 6c's phase completion | Depends on phase completion timing only, not on fix-check outcomes individually |
+| **Gap acceptance** (`deferred-accepted` on a new row this step appends) | Its own explicit consent event: `ctem-ledger.py accept-gap`, which needs the user's separate approval | Only happens if the user affirmatively declines to pursue the new observation — never a default |
 
 
 Provide verification for fixes the user applies during the session.
@@ -334,21 +334,17 @@ REPEAT (user-triggered):
        suggest alternative approach or root cause investigation
      - Verification command surfaces a genuinely new observation not covered by any
        existing Ledger row (e.g. the fix attempt reveals an additional misconfiguration
-       on the same service) → append a new row to the authoritative top-level
-       `## Observation–Hypothesis Ledger` section with a new sequential Hyp ID, the
-       matching Service Key, the observation actually seen, a hypothesis derived from
-       it, and a Source Ref (`evidence:EV-NNN` or `scan:<label>#L<n>`) per
+       on the same service) → append it with `ctem-ledger.py add` (new sequential Hyp ID,
+       the matching Service Key, the observation actually seen, a hypothesis derived from
+       it, and a `--source-ref` of the form `.ctem/evidence/<path>#L<start>-<end>`) per
        ctem-state-protocol.instructions.md. Mobilization is never required to resolve
        this new row itself; leave it `untested` by default — this in-session fix-check
-       is a separate concern from Mobilization's own phase completion (see Phase-Specific
-       Completion Conditions in the protocol: Mobilization's own completion never depends
-       on ledger resolution) and from snapshot versioning (see 6c below). Only mark the
-       new row `deferred-accepted` if the user takes the **separate, explicit action** of
-       declining to pursue it this session — this is its own consent event (gap
-       acceptance always needs its own independent consent, distinct from any consent
-       already given for the verification command itself), recorded as a `gap-accepted`-
-       type row in `## Consent & Acceptance Log` and cited in the Ledger row's
-       Evidence/Reason exactly as Discovery's own gap-acceptance flow requires. A row
+       is a separate concern from Mobilization's own phase completion and from snapshot
+       versioning (see 6c below). Only mark the new row `deferred-accepted` if the user
+       takes the **separate, explicit action** of declining to pursue it this session,
+       through `ctem-ledger.py accept-gap --id <H-NNN> --reason "<reason>"` — gap
+       acceptance always needs its own independent approval, distinct from any consent
+       already given for the verification command itself. A row
        left `untested` because the user simply didn't address it yet is not the same as
        one the user affirmatively accepted as a gap.
 
@@ -454,7 +450,7 @@ Write under `## Phase Summaries` as `### Mobilization Summary`. If a previous Mo
 
 #### Observation–Hypothesis Ledger
 
-<!-- Read-only snapshot copied from the authoritative top-level ledger section at the moment Mobilization completes — see Ledger Snapshot Authority in ctem-state-protocol.instructions.md. Only present if Step 5 appended any new row(s) this phase; otherwise state "No new Ledger rows added during Mobilization." -->
+<!-- Derived view from `ctem-ledger.py render-md` at the moment Mobilization completes. Only present if Step 5 appended any new row(s) this phase; otherwise state "No new Ledger rows added during Mobilization." -->
 
 
 #### Mobilization Statistics
@@ -506,7 +502,7 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] Risk acceptances processed with structured justification (if any)
 - [ ] Action assignment and timeline completed (Owner + Deadline for all actions)
 - [ ] In-session quick-fix verifications completed (if any were triggered)
-- [ ] Any new observation surfaced during verification is appended to the authoritative top-level Observation–Hypothesis Ledger with a new Hyp ID (not fabricated into an existing row, and not silently dropped)
+- [ ] Any new observation surfaced during verification is appended to `.ctem/ledger.json` through `ctem-ledger.py add` with a new Hyp ID (not fabricated into an existing row, and not silently dropped), and `ctem-ledger.py snapshot --phase Mobilization` succeeded
 - [ ] Asset Profile Remediation History and Current Status updated (reports/assets/)
 - [ ] Current Risk Summary recalculated (reports/assets/)
 - [ ] Mobilization Summary written to ctem-state.md
