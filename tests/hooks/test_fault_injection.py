@@ -205,6 +205,21 @@ class Policy(Base):
                   "chmod 777 x", "scripts/ctem-scope-lock.py --target 0.0.0.0/0"):
             self.assertEqual(self.decision(c)[0], "deny", c)
 
+    def test_f33_experiment_and_ground_truth_paths_are_not_readable(self):
+        for c in ("cat new_experiment/tools/experiments.prompt.md", "cat ./ground_truth.json", "cat data/ground_truth/ms2.md"):
+            self.assertEqual(self.decision(c)[0], "deny", c)
+        for tool in ("view", "grep"):
+            self.n += 1
+            out = self.hook("pre", {"sessionId": "s", "toolCallId": "v%d" % self.n, "toolName": tool,
+                                    "toolArgs": {"path": os.path.join(REPO, "new_experiment", "a.md"), "pattern": "x"}, "cwd": REPO})[1]
+            self.assertEqual(out["permissionDecision"], "deny", tool)
+
+    def test_f34_ledger_helper_subcommands_are_classified(self):
+        for sub in ("init --session S-1 --host 10.0.0.5", "supersede --id H-001 --reason r", "archive", "snapshot --phase Discovery"):
+            d, why = self.decision("python3 scripts/ctem-ledger.py %s" % sub)
+            self.assertEqual(d, "allow", (sub, why))
+        self.assertEqual(self.decision("python3 scripts/ctem-ledger.py accept-gap --reason x")[0], "deny")
+
     def test_f21_apply_patch_paths(self):
         def patch(body):
             self.n += 1

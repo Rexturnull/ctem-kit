@@ -61,7 +61,10 @@ def check_read(path, cwd, rules):
     home = _real(os.path.expanduser("~"))
     for pat in rules.data["sensitive_read"]:
         pat_abs = pat.replace("~", home, 1) if pat.startswith("~") else pat
-        if pat.endswith("/**"):
+        if pat.startswith("**/") and pat.endswith("/**"):
+            if "/%s/" % pat[3:-3] in abs_path + "/":
+                raise Deny("reading %s is blocked (credentials, secrets or experiment ground truth)" % abs_path, 4, "sensitive_read")
+        elif pat.endswith("/**"):
             base = pat_abs[:-3]
             if abs_path == base or abs_path.startswith(base + os.sep):
                 raise Deny("reading %s is blocked (credentials or secrets)" % abs_path, 4, "sensitive_read")
