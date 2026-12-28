@@ -21,5 +21,11 @@ GenSkillPrompt/
 # ── CTEM hook runtime artifacts ───────────────────────────────────
 .ctem/telemetry/
 .ctem/scope.lock.json
+# Ledger and scan evidence hold target data; archived ledgers and session reports stay local
+.ctem/ledger.json
+.ctem/ledger.json.*
+.ctem/evidence/
+reports/sessions/*
+!reports/sessions/TEMPLATE.md
 __pycache__/
 *.pyc
