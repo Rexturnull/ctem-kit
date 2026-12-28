@@ -51,7 +51,7 @@ When the input is classified as `start`:
    - Do NOT overwrite until the user explicitly confirms.
 3. If a session is **completed** (Mobilization = `completed`) but not yet archived:
    - Prompt the user to generate the session report first (see Deferred Modules § Report Guide).
-   - After report is confirmed generated (or user explicitly skips), have the user run `python3 scripts/ctem-ledger.py archive` (copies the ledger to `reports/sessions/<sessionId>.ledger.json`), then reset `ctem-state.md` to the blank template.
+   - After report is confirmed generated (or user explicitly skips), reset `ctem-state.md` to the blank template. The old ledger is archived by the next session's `init --archive` (copies it to `reports/sessions/<sessionId>.ledger.json`); bare `archive` is only an optional mid-session backup.
 4. If `ctem-state.md` is in blank template state, proceed with initialization normally.
 
 # Session Initialization

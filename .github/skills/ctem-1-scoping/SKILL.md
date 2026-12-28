@@ -147,10 +147,10 @@ Define the evaluation perimeter:
 **Canonical Service Key derivation**: for every service the user names as in-scope, derive its Service Key as `<Target Host>:<port>/<proto>` in the canonical form that `.ctem/schema/ledger.schema.json` defines (lowercase host/proto, IPv6 bracketed, no leading zeros in the port). If the user names a service by protocol/role only without a port (e.g. "the web server") and the port is not yet known, ask for the port before recording the entry — a Service Key with no port cannot be derived. **Ledger initialization and scope inventory** (Copilot CLI; in VS Code, present these commands for the user to run and paste back):
 
 1. **Check the scope lock first**: `.ctem/scope.lock.json` must exist (the operator creates it; the agent never edits it). If it does not exist, every network command is denied by policy, so tell the user and continue in paste-results mode for all later scan, probe and validation steps.
-2. **Initialize the ledger** (an L1 command, no consent prompt, and it fails if a ledger already exists, in which case run `archive` for the old session first):
+2. **Initialize the ledger** (an L1 command, no consent prompt, and with `--archive` it copies any previous ledger to `reports/sessions/<sessionId>.ledger.json` and starts a fresh one; without it, `init` fails if a ledger already exists. Bare `archive` is only an optional mid-session backup):
 
 ```
-python3 scripts/ctem-ledger.py init --session <Session ID from ctem-state.md> --host <target.host>
+python3 scripts/ctem-ledger.py init --session <Session ID from ctem-state.md> --host <target.host> --archive
 ```
 
    `<target.host>` is the exact Target Host string recorded in the Scoping Summary and in `.ctem/scope.lock.json` (a hostname stays a hostname, an IP stays that IP, in the same lowercase canonical form), because every service key must use the same host string or the validator rejects it as a foreign host.
@@ -212,7 +212,7 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] Business Criticality assessed (CIA triad; C/I/A ratings recorded individually in Scoping Summary, not only the aggregate level)
 - [ ] Attack surface boundary defined (In-Scope Services must list at least one port/protocol, each with its canonical Service Key alongside the human-readable label; Out-of-Scope documented)
 - [ ] `.ctem/scope.lock.json` exists (or the user was told that without it the session runs in paste-results mode)
-- [ ] Ledger initialized with `ctem-ledger.py init --session <Session ID> --host <target.host>`, using the exact Target Host string
+- [ ] Ledger initialized with `ctem-ledger.py init --session <Session ID> --host <target.host> --archive`, using the exact Target Host string
 - [ ] Every in-scope Service Key registered with `ctem-ledger.py scope --key ... --in-scope yes`
 - [ ] Asset profile created or updated (reports/assets/)
 - [ ] Scoping Summary written to ctem-state.md

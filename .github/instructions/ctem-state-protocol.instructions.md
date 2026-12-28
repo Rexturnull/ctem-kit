@@ -88,13 +88,13 @@ Where useful, frame a hypothesis with a recognized reference vocabulary (MITRE A
 
 | Subcommand | Use |
 |------------|-----|
-| `init` | Create an empty ledger at session start: `python3 scripts/ctem-ledger.py init --session <session-id> --host <target.host>` (L1 command; fails if a ledger already exists, so run `archive` first) |
+| `init` | Create an empty ledger at session start: `python3 scripts/ctem-ledger.py init --session <new-session-id> --host <target.host> --archive` (L1 command; `--archive` copies any previous ledger to `reports/sessions/<sessionId>.ledger.json` and starts a fresh one; without it, `init` fails if a ledger already exists) |
 | `scope` | Add or update a scope inventory entry (canonical service key, in-scope flag, probe state, probe reference) |
 | `add` | Add a hypothesis row (always starts `untested`) |
 | `update-status` | Move a row to a new status with that status's fields (`--reason`, `--evidence`, `--exposure`, `--independent`); `deferred-accepted` is reachable only through `accept-gap`, and replacement rows only through `supersede` |
 | `supersede` | Atomically mark an old row `superseded` and create its replacement with `carriedFrom` (`--id`, `--reason`, `--observation`, `--hypothesis`, `--source-ref`) |
 | `accept-gap` | Record a user-approved gap; the user's per-call approval becomes the row's consent reference |
-| `archive` | Copy the ledger to `reports/sessions/<sessionId>.ledger.json` before a new session runs `init` |
+| `archive` | Optional mid-session backup: copy the ledger to `reports/sessions/<sessionId>.ledger.json`. New sessions do not need it, because `init --archive` archives the previous ledger itself |
 | `snapshot --phase <Phase>` | Run that phase's acceptance check and, only if it passes, append a hash-chained snapshot |
 | `check` | Validate the ledger and print every problem |
 | `render-md` | Print the human-readable table for `ctem-state.md` |

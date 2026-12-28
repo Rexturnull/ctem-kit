@@ -51,8 +51,8 @@ When the input is classified as `start`:
    - Do NOT overwrite until the user explicitly confirms.
 3. If a session is **completed** (Mobilization = `completed`) but not yet archived:
    - Prompt the user to generate the session report first (see Deferred Modules § Report Guide).
-   - After report is confirmed generated (or user explicitly skips), archive the ledger with `python3 scripts/ctem-ledger.py archive` (copies it to `reports/sessions/<sessionId>.ledger.json`), then reset `ctem-state.md` to the blank template.
-   - If the ledger is still the previous session's (its `sessionId` differs from `ctem-state.md`), archive it first with `python3 scripts/ctem-ledger.py archive`; `ctem-ledger.py init` refuses to overwrite an existing ledger.
+   - After report is confirmed generated (or user explicitly skips), reset `ctem-state.md` to the blank template. The old ledger is archived by the next session's `init --archive`; bare `python3 scripts/ctem-ledger.py archive` is only an optional mid-session backup.
+   - If the ledger is still the previous session's (its `sessionId` differs from `ctem-state.md`), start the new session with `python3 scripts/ctem-ledger.py init --session <new> --host <target.host> --archive`, which archives the previous ledger to `reports/sessions/<sessionId>.ledger.json` and starts a fresh one (plain `init` refuses to overwrite an existing ledger).
 4. If `ctem-state.md` is in blank template state, proceed with initialization normally.
 
 # Session Initialization
@@ -60,7 +60,7 @@ When the input is classified as `start`:
 When starting a new session (after passing Session Start Protection):
 
 1. **Session ID**: Format `S-NNN` (zero-padded, three digits). Scan `reports/sessions/` for existing session reports (`YYYY-MM-DD-S-NNN.md`; ignore `*.ledger.json` archives and `TEMPLATE.md`) to determine the next number. If none exist, start at `S-001`. Example sequence: `S-001`, `S-002`, `S-003`.
-2. **Target**: As provided by the user. The ledger is created later, in Scoping, with `ctem-ledger.py init --session <Session ID> --host <target.host>` (the exact `target.host` string).
+2. **Target**: As provided by the user. The ledger is created later, in Scoping, with `ctem-ledger.py init --session <Session ID> --host <target.host> --archive` (the exact `target.host` string).
 3. **Started**: Current timestamp in ISO 8601.
 4. **Current Phase**: `Scoping`.
 5. Set Scoping status to `in_progress` in the Phase Status table.
