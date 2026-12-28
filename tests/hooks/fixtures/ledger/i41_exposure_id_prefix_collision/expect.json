@@ -1,0 +1,9 @@
+{
+  "phase": null,
+  "codes": [
+    "exposure_unregistered"
+  ],
+  "exposures": true,
+  "note": "EXP-001 must not match inside EXP-0010",
+  "stateText": "| 1 | EXP-0010 | Some other exposure | ... |"
+}

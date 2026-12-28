@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "fixture",
+  "target": {
+    "host": "10.0.0.5"
+  },
+  "scope": [
+    {
+      "serviceKey": "10.0.0.5:22/tcp",
+      "inScope": "yes",
+      "probeState": "open",
+      "probeRef": ".ctem/evidence/scan1.txt#L2-2"
+    },
+    {
+      "serviceKey": "10.0.0.5:80/tcp",
+      "inScope": "yes",
+      "probeState": "closed",
+      "probeRef": ".ctem/evidence/scan1.txt#L3-3"
+    },
+    {
+      "serviceKey": "10.0.0.5:443/tcp",
+      "inScope": "yes",
+      "probeState": "filtered",
+      "probeRef": ".ctem/evidence/scan1.txt#L3-3"
+    },
+    {
+      "serviceKey": "10.0.0.5:8081/tcp",
+      "inScope": "yes",
+      "probeState": "unscanned"
+    }
+  ],
+  "rows": [
+    {
+      "id": "H-001",
+      "serviceKey": "10.0.0.5:22/tcp",
+      "observation": "Banner OpenSSH_8.9p1 Ubuntu-3ubuntu0.1 on connect",
+      "hypothesis": "This OpenSSH version may allow password guessing",
+      "sourceRef": ".ctem/evidence/scan1.txt#L2-2",
+      "status": "verified",
+      "carriedFrom": null,
+      "reason": "Default credential pair accepted by the service",
+      "evidenceRefs": [
+        ".ctem/evidence/scan1.txt#L3-3"
+      ],
+      "independentlyExploitable": true,
+      "exposureId": "EXP-001"
+    },
+    {
+      "id": "H-002",
+      "serviceKey": "10.0.0.5:22/tcp",
+      "observation": "Server offers password and publickey authentication methods",
+      "hypothesis": "This OpenSSH version may allow password guessing",
+      "sourceRef": ".ctem/evidence/scan1.txt#L3-3",
+      "status": "ruled-out",
+      "carriedFrom": null,
+      "reason": "Tried the vendor default pair; the service rejected it with permission denied",
+      "evidenceRefs": [
+        ".ctem/evidence/scan1.txt#L3-3"
+      ]
+    },
+    {
+      "id": "H-003",
+      "serviceKey": "10.0.0.5:22/tcp",
+      "observation": "Banner advertises an undocumented secondary port",
+      "hypothesis": "This OpenSSH version may allow password guessing",
+      "sourceRef": ".ctem/evidence/scan1.txt#L2-2",
+      "status": "untested",
+      "carriedFrom": null,
+      "evidenceRefs": [
+        ".ctem/evidence/scan1.txt#L3-3"
+      ]
+    },
+    {
+      "id": "H-004",
+      "serviceKey": "10.0.0.5:80/tcp",
+      "observation": "Session token scope suggests a privileged follow-on action",
+      "hypothesis": "This OpenSSH version may allow password guessing",
+      "sourceRef": ".ctem/evidence/scan1.txt#L2-2",
+      "status": "not-executed",
+      "carriedFrom": null,
+      "reason": "User declined the privileged action on production-adjacent infrastructure",
+      "consentRef": {
+        "kind": "denied",
+        "id": "tc-declined-80"
+      }
+    }
+  ],
+  "snapshots": [
+    {
+      "seq": 1,
+      "phase": "Validation",
+      "takenAt": "2026-01-01T10:00:00Z",
+      "rows": [
+        {
+          "id": "H-001",
+          "serviceKey": "10.0.0.5:22/tcp",
+          "observation": "Banner OpenSSH_8.9p1 Ubuntu-3ubuntu0.1 on connect",
+          "hypothesis": "This OpenSSH version may allow password guessing",
+          "sourceRef": ".ctem/evidence/scan1.txt#L2-2",
+          "carriedFrom": null,
+          "status": "verified"
+        },
+        {
+          "id": "H-002",
+          "serviceKey": "10.0.0.5:22/tcp",
+          "observation": "Server offers password and publickey authentication methods",
+          "hypothesis": "This OpenSSH version may allow password guessing",
+          "sourceRef": ".ctem/evidence/scan1.txt#L3-3",
+          "carriedFrom": null,
+          "status": "ruled-out"
+        },
+        {
+          "id": "H-003",
+          "serviceKey": "10.0.0.5:22/tcp",
+          "observation": "Banner advertises an undocumented secondary port",
+          "hypothesis": "This OpenSSH version may allow password guessing",
+          "sourceRef": ".ctem/evidence/scan1.txt#L2-2",
+          "carriedFrom": null,
+          "status": "inconclusive"
+        },
+        {
+          "id": "H-004",
+          "serviceKey": "10.0.0.5:80/tcp",
+          "observation": "Session token scope suggests a privileged follow-on action",
+          "hypothesis": "This OpenSSH version may allow password guessing",
+          "sourceRef": ".ctem/evidence/scan1.txt#L2-2",
+          "carriedFrom": null,
+          "status": "not-executed"
+        }
+      ],
+      "prevDigest": "genesis",
+      "digest": "c0439cb09b4c4c7263496e0f300b693b0e3a2d6a2f3e65495c928eda332a05f4"
+    }
+  ]
+}

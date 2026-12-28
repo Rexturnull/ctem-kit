@@ -1,0 +1,6 @@
+{
+  "phase": "Discovery",
+  "codes": [],
+  "exposures": false,
+  "note": "a filtered port is covered by its probe record; no hypothesis rows are needed"
+}

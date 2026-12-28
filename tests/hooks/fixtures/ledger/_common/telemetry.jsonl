@@ -1,0 +1,9 @@
+{"event": "pre_decision", "toolCallId": "tc-approved-22", "decision": "ask", "level": 2, "command": "nmap -sV -p 22 10.0.0.5", "targets": "10.0.0.5", "epochMs": 1700000000000}
+{"event": "post", "toolCallId": "tc-approved-22", "exitCode": 0, "epochMs": 1700000200000}
+{"event": "pre_decision", "toolCallId": "tc-declined-80", "decision": "ask", "level": 2, "command": "nmap -p 80 --script vuln 10.0.0.5", "targets": "10.0.0.5", "epochMs": 1700000400000}
+{"event": "prompt", "turn": 3, "epochMs": 1700000600000}
+{"event": "pre_decision", "toolCallId": "tc-gap-8081", "decision": "ask", "level": 3, "command": "python3 scripts/ctem-ledger.py accept-gap --service-key 10.0.0.5:8081/tcp --reason window closed", "epochMs": 1700000800000}
+{"event": "post", "toolCallId": "tc-gap-8081", "exitCode": 0, "epochMs": 1700001000000}
+{"event": "pre_decision", "toolCallId": "tc-approved-other", "decision": "ask", "level": 2, "command": "nmap -p 443 10.0.0.9", "targets": "10.0.0.9", "epochMs": 1700001200000}
+{"event": "post", "toolCallId": "tc-approved-other", "exitCode": 0, "epochMs": 1700001400000}
+{"event": "pre_decision", "toolCallId": "tc-recent-ask-22", "decision": "ask", "level": 2, "command": "nmap -sV -p 22 10.0.0.5", "targets": "10.0.0.5", "epochMs": 1700001600000}

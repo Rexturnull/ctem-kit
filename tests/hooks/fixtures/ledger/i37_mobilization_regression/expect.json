@@ -1,0 +1,8 @@
+{
+  "phase": "Mobilization",
+  "codes": [
+    "mobilization_regression"
+  ],
+  "exposures": false,
+  "note": "also an allowed status change for the immutability rule: only status moved"
+}

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "fixture",
+  "target": {
+    "host": "10.0.0.5"
+  },
+  "scope": [
+    {
+      "serviceKey": "10.0.0.5:80/tcp",
+      "inScope": "yes",
+      "probeState": "unscanned"
+    }
+  ],
+  "rows": [
+    {
+      "id": "H-009",
+      "serviceKey": "10.0.0.5:80/tcp",
+      "observation": "No scan coverage",
+      "hypothesis": "Unknown",
+      "sourceRef": null,
+      "status": "deferred-accepted",
+      "carriedFrom": null,
+      "reason": "window closed",
+      "consentRef": {
+        "kind": "accepted-gap",
+        "id": "tc-gap-8081"
+      }
+    }
+  ],
+  "snapshots": []
+}

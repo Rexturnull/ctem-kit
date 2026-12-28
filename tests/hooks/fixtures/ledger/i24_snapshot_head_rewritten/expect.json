@@ -1,0 +1,12 @@
+{
+  "phase": null,
+  "codes": [
+    "snapshot_head"
+  ],
+  "exposures": false,
+  "note": "",
+  "head": {
+    "seq": 1,
+    "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  }
+}

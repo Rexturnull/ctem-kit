@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "fixture",
+  "target": {
+    "host": "10.0.0.5"
+  },
+  "scope": [
+    {
+      "serviceKey": "10.0.0.5:22/tcp",
+      "inScope": "yes",
+      "probeState": "open",
+      "probeRef": ".ctem/evidence/scan1.txt#L2-2"
+    }
+  ],
+  "rows": [],
+  "snapshots": []
+}

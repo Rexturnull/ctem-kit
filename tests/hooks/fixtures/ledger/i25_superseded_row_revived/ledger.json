@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "fixture",
+  "target": {
+    "host": "10.0.0.5"
+  },
+  "scope": [
+    {
+      "serviceKey": "10.0.0.5:22/tcp",
+      "inScope": "yes",
+      "probeState": "open",
+      "probeRef": ".ctem/evidence/scan1.txt#L2-2"
+    }
+  ],
+  "rows": [
+    {
+      "id": "H-001",
+      "serviceKey": "10.0.0.5:22/tcp",
+      "observation": "Banner OpenSSH_8.9p1 Ubuntu-3ubuntu0.1 on connect",
+      "hypothesis": "This OpenSSH version may allow password guessing",
+      "sourceRef": ".ctem/evidence/scan1.txt#L2-2",
+      "status": "ruled-out",
+      "carriedFrom": null,
+      "reason": "Default pair rejected",
+      "evidenceRefs": [
+        ".ctem/evidence/scan1.txt#L3-3"
+      ]
+    },
+    {
+      "id": "H-002",
+      "serviceKey": "10.0.0.5:22/tcp",
+      "observation": "Re-probe shows the full banner with version",
+      "hypothesis": "This OpenSSH version may allow password guessing",
+      "sourceRef": ".ctem/evidence/scan1.txt#L2-2",
+      "status": "untested",
+      "carriedFrom": "H-001"
+    }
+  ],
+  "snapshots": [
+    {
+      "seq": 1,
+      "phase": "Discovery",
+      "takenAt": "2026-01-01T10:00:00Z",
+      "rows": [
+        {
+          "id": "H-001",
+          "serviceKey": "10.0.0.5:22/tcp",
+          "observation": "Banner OpenSSH_8.9p1 Ubuntu-3ubuntu0.1 on connect",
+          "hypothesis": "This OpenSSH version may allow password guessing",
+          "sourceRef": ".ctem/evidence/scan1.txt#L2-2",
+          "carriedFrom": null,
+          "status": "superseded"
+        },
+        {
+          "id": "H-002",
+          "serviceKey": "10.0.0.5:22/tcp",
+          "observation": "Re-probe shows the full banner with version",
+          "hypothesis": "This OpenSSH version may allow password guessing",
+          "sourceRef": ".ctem/evidence/scan1.txt#L2-2",
+          "carriedFrom": "H-001",
+          "status": "untested"
+        }
+      ],
+      "prevDigest": "genesis",
+      "digest": "45626d2e01950542af502963cf944621f79ad37b4f4c55237128921648d850e9"
+    }
+  ]
+}

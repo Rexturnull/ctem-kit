@@ -1,0 +1,9 @@
+{
+  "phase": null,
+  "codes": [
+    "immutable_changed",
+    "snapshot_chain"
+  ],
+  "exposures": false,
+  "note": ""
+}

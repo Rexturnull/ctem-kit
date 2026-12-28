@@ -1,0 +1,8 @@
+{
+  "phase": null,
+  "codes": [
+    "consent_ref"
+  ],
+  "exposures": false,
+  "note": "bound to the right service, but the event was approved, not declined"
+}

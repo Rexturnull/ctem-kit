@@ -1,0 +1,5 @@
+PORT STATE SERVICE
+22/tcp open ssh OpenSSH 8.9p1
+80/tcp closed http
+443/tcp filtered https
+8081/tcp no-response

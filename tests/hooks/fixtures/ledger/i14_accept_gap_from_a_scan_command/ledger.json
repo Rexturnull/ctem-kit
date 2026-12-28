@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "fixture",
+  "target": {
+    "host": "10.0.0.5"
+  },
+  "scope": [
+    {
+      "serviceKey": "10.0.0.5:22/tcp",
+      "inScope": "yes",
+      "probeState": "open",
+      "probeRef": ".ctem/evidence/scan1.txt#L2-2"
+    },
+    {
+      "serviceKey": "10.0.0.5:80/tcp",
+      "inScope": "yes",
+      "probeState": "closed",
+      "probeRef": ".ctem/evidence/scan1.txt#L3-3"
+    },
+    {
+      "serviceKey": "10.0.0.5:443/tcp",
+      "inScope": "yes",
+      "probeState": "filtered",
+      "probeRef": ".ctem/evidence/scan1.txt#L3-3"
+    },
+    {
+      "serviceKey": "10.0.0.5:8081/tcp",
+      "inScope": "yes",
+      "probeState": "unscanned"
+    }
+  ],
+  "rows": [
+    {
+      "id": "H-009",
+      "serviceKey": "10.0.0.5:8081/tcp",
+      "observation": "No scan coverage was obtained for this service this session",
+      "hypothesis": "Unknown: no observation is available to form a hypothesis",
+      "sourceRef": null,
+      "status": "deferred-accepted",
+      "carriedFrom": null,
+      "reason": "Engagement window closed before the service could be scanned",
+      "consentRef": {
+        "kind": "accepted-gap",
+        "id": "tc-approved-22"
+      }
+    }
+  ],
+  "snapshots": []
+}

@@ -1,0 +1,8 @@
+{
+  "phase": "Validation",
+  "codes": [
+    "out_of_scope_tested"
+  ],
+  "exposures": false,
+  "note": ""
+}

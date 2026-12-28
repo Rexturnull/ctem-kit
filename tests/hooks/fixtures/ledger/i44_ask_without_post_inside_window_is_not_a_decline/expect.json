@@ -1,0 +1,8 @@
+{
+  "phase": null,
+  "codes": [
+    "consent_ref"
+  ],
+  "exposures": false,
+  "note": "the newest event is the ask itself, so the command may still be running"
+}

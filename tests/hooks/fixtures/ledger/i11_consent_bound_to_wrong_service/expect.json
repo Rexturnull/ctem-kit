@@ -1,0 +1,8 @@
+{
+  "phase": null,
+  "codes": [
+    "consent_ref"
+  ],
+  "exposures": false,
+  "note": "event exists but is an approved command on another host (wrong kind and wrong service)"
+}

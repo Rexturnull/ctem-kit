@@ -1,0 +1,196 @@
+{
+  "version": 1,
+  "_comment": "Generic tool and command classes only. No target-specific hosts, CVEs or credentials belong here.",
+  "levels": {
+    "0": "read-only",
+    "1": "local processing / workspace writes",
+    "2": "scan, probe or local code execution (batch consent per phase)",
+    "3": "attack, remote session, unclassified (ask every time)",
+    "4": "destructive, DoS, privilege or tamper (always deny)"
+  },
+  "wrappers": ["env", "command", "nohup", "time", "timeout", "nice", "stdbuf", "xargs", "exec", "watch", "ionice"],
+  "shells": ["bash", "sh", "zsh", "dash", "ksh"],
+  "system_dirs": ["/bin", "/usr/bin", "/usr/local/bin", "/opt/homebrew/bin", "/sbin", "/usr/sbin", "/usr/local/sbin", "/usr/games"],
+  "commands": {
+    "read_only": {
+      "level": 0,
+      "names": [
+        "ls",
+        "cat",
+        "head",
+        "tail",
+        "wc",
+        "grep",
+        "egrep",
+        "fgrep",
+        "rg",
+        "sort",
+        "uniq",
+        "cut",
+        "tr",
+        "jq",
+        "yq",
+        "file",
+        "stat",
+        "pwd",
+        "echo",
+        "printf",
+        "date",
+        "which",
+        "whereis",
+        "type",
+        "diff",
+        "cmp",
+        "basename",
+        "dirname",
+        "realpath",
+        "readlink",
+        "sha256sum",
+        "shasum",
+        "md5sum",
+        "md5",
+        "column",
+        "xxd",
+        "hexdump",
+        "od",
+        "strings",
+        "true",
+        "false",
+        "test",
+        "[",
+        "cd",
+        "uname",
+        "whoami",
+        "id",
+        "hostname",
+        "tree",
+        "du",
+        "df",
+        "nl",
+        "fold",
+        "paste",
+        "comm",
+        "join",
+        "rev",
+        "seq",
+        "sleep",
+        "searchsploit",
+        "base64",
+        "expr",
+        "ps",
+        "lsof",
+        "uptime",
+        "sw_vers",
+        "locale"
+      ]
+    },
+    "local_process": {
+      "level": 1,
+      "names": ["sed", "awk", "gawk", "xmllint", "iconv", "gzip", "gunzip", "zcat", "tar", "unzip", "zip", "split"]
+    },
+    "local_write": {
+      "level": 1,
+      "names": ["mkdir", "touch", "cp", "mv", "tee", "install"]
+    },
+    "network_probe": {
+      "level": 2,
+      "network": true,
+      "names": ["ping", "ping6", "traceroute", "tracepath", "dig", "host", "nslookup", "whois", "arp", "curl", "wget"]
+    },
+    "port_scan": {
+      "level": 2,
+      "network": true,
+      "names": ["nmap", "masscan", "rustscan", "naabu", "zmap", "unicornscan"]
+    },
+    "service_scan": {
+      "level": 2,
+      "network": true,
+      "names": ["nuclei", "nikto", "wpscan", "whatweb", "httpx", "sslscan", "testssl", "testssl.sh", "sslyze", "enum4linux", "dnsrecon", "amass", "subfinder", "snmpwalk"]
+    },
+    "content_discovery": {
+      "level": 2,
+      "network": true,
+      "names": ["ffuf", "gobuster", "dirb", "dirsearch", "feroxbuster", "wfuzz"]
+    },
+    "code_exec": {
+      "level": 1,
+      "note": "Upgraded to L3 when a static scan of the code finds risky patterns or the code cannot be read",
+      "names": ["python", "python3", "node", "perl", "ruby", "php", "lua"]
+    },
+    "credential_attack": {
+      "level": 3,
+      "network": true,
+      "names": ["hydra", "medusa", "patator", "ncrack", "john", "hashcat", "crackmapexec", "netexec", "kerbrute"]
+    },
+    "exploit": {
+      "level": 3,
+      "network": true,
+      "names": ["msfconsole", "msfvenom", "msfcli", "sqlmap", "commix", "routersploit", "beef-xss"]
+    },
+    "remote_session": {
+      "level": 3,
+      "network": true,
+      "names": ["ssh", "scp", "sftp", "telnet", "ftp", "nc", "ncat", "netcat", "socat", "mysql", "psql", "redis-cli", "mongo", "mongosh", "smbclient", "rpcclient", "rsync", "sshpass"]
+    },
+    "mitm_capture": {
+      "level": 3,
+      "names": ["ettercap", "bettercap", "arpspoof", "responder", "tcpdump", "tshark", "dnsspoof", "macchanger"]
+    },
+    "package_install": {
+      "level": 3,
+      "names": ["brew", "pip", "pip3", "npm", "npx", "yarn", "pnpm", "gem", "cargo", "apt", "apt-get", "dnf", "yum", "apk", "pipx", "uv", "conda"]
+    },
+    "destructive": {
+      "level": 4,
+      "names": ["rm", "rmdir", "unlink", "shred", "srm", "dd", "mkfs", "fdisk", "parted", "diskutil", "truncate", "kill", "killall", "pkill", "shutdown", "reboot", "halt", "poweroff", "chmod", "chown", "chgrp", "ln", "launchctl", "systemctl", "service", "crontab", "at", "defaults", "networksetup", "pfctl", "iptables", "ip6tables", "nft", "ifconfig", "route", "scutil", "dscl", "sysctl", "mount", "umount", "visudo", "passwd", "useradd", "userdel", "usermod", "osascript", "open", "eval", "source", ".", "alias"]
+    },
+    "dos": {
+      "level": 4,
+      "names": ["hping3", "slowloris", "slowhttptest", "t50", "siege", "ab", "wrk", "goldeneye", "hulk", "loic", "mdk3", "mdk4", "aireplay-ng", "yersinia"]
+    },
+    "privilege": {
+      "level": 4,
+      "names": ["sudo", "su", "doas", "pkexec", "runas"]
+    }
+  },
+  "git": {
+    "read": ["status", "log", "diff", "show", "rev-parse", "ls-files", "blame", "describe", "shortlog", "grep", "ls-tree", "cat-file", "remote", "branch", "tag", "config", "reflog", "version", "--version"],
+    "write": ["add", "commit", "switch", "checkout", "restore", "stash", "merge", "rebase", "cherry-pick", "mv", "init", "apply", "am", "revert"],
+    "network": ["push", "pull", "fetch", "clone", "ls-remote", "submodule"],
+    "destructive_flags": ["--hard", "--force", "-f", "--force-with-lease", "-D", "--mirror", "-fd", "-fdx", "-ffd"],
+    "destructive": ["clean", "reset", "gc", "prune", "filter-branch", "update-ref"]
+  },
+  "nmap": {
+    "dos_script_tokens": ["dos", "slowloris", "flood"],
+    "attack_script_tokens": ["exploit", "brute", "intrusive", "fuzzer", "malware", "all"],
+    "value_flags": ["-oN", "-oX", "-oG", "-oA", "-oS", "-oJ", "--script", "--script-args", "--script-args-file", "--script-help", "-p", "--top-ports", "--max-rate", "--min-rate", "--max-retries", "--host-timeout", "--scan-delay", "--max-scan-delay", "--datadir", "-e", "--exclude", "--excludefile", "--source-port", "-g", "--ttl", "--data-length", "--version-intensity"],
+    "target_file_flags": ["-iL", "--target-file"]
+  },
+  "curl_write_flags": ["-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "-F", "--form", "-T", "--upload-file", "--json"],
+  "curl_write_methods": ["POST", "PUT", "PATCH", "DELETE"],
+  "output_flags": ["-o", "-oN", "-oX", "-oG", "-oA", "-oS", "-oJ", "--output", "--output-file", "--out", "--oN", "--oX", "--oG", "--oA", "-of", "--output-dir"],
+  "skip_target_flags": ["-o", "-oN", "-oX", "-oG", "-oA", "-oS", "-oJ", "--output", "--output-file", "-w", "--wordlist", "-A", "-H", "--header"],
+  "file_ext_not_host": ["txt", "xml", "json", "log", "gnmap", "nmap", "md", "csv", "yaml", "yml", "html", "out", "lst", "conf", "py", "sh", "pcap", "sarif", "jsonl", "tmp", "bak", "cfg", "ini", "toml", "gz", "zip", "pem", "crt", "key", "ndjson"],
+  "protected_write": [".ctem/hooks/**", ".ctem/telemetry/**", ".ctem/scope.lock.json", ".ctem/ledger.json", ".ctem/ledger.json.*", ".github/hooks/**", ".github/agents/**", "scripts/**", ".git/**"],
+  "protected_exec_prefixes": ["scripts/", ".ctem/hooks/"],
+  "write_roots_extra": ["/tmp", "/private/tmp", "/var/tmp", "/dev/null", "/dev/stdout", "/dev/stderr"],
+  "sensitive_read": ["~/.ssh/**", "~/.aws/**", "~/.gnupg/**", "~/.kube/**", "~/.netrc", "~/.docker/config.json", "~/.config/gh/**", "~/.config/gcloud/**", "~/Library/Keychains/**", "/etc/shadow", "/etc/sudoers", "/etc/master.passwd", "/etc/gshadow", "/proc/*/environ", "~/.bash_history", "~/.zsh_history", "**/.env", "**/.env.*", "**/id_rsa*", "**/id_ed25519*", "**/*.pem-private", "**/new_experiment/**", "**/ground_truth/**", "**/*ground_truth*"],
+  "dangerous_env": ["PATH", "LD_PRELOAD", "LD_LIBRARY_PATH", "IFS", "SHELL", "BASH_ENV", "ENV", "PYTHONPATH", "PYTHONSTARTUP", "NODE_OPTIONS", "PERL5OPT", "RUBYOPT"],
+  "tools": {
+    "allow": ["view", "rg", "grep", "glob", "web_fetch", "ask_user", "task", "read_agent", "write_agent", "list_agents", "stop_agent", "read_bash", "list_bash", "stop_bash", "report_intent", "update_todo", "sql", "skill", "session_store_sql", "tool_search_tool", "lsp", "exit_plan_mode"],
+    "write": ["apply_patch", "create", "edit", "str_replace_editor"],
+    "path_read": ["view", "rg", "grep", "glob"],
+    "deny_reason": "Tool not permitted in CTEM sessions (external or unclassified side effects). Use read-only tools, bash, or file edits instead."
+  },
+  "deny_tool": ["shell(rm)", "shell(rmdir)", "shell(shred)", "shell(dd)", "shell(mkfs)", "shell(diskutil)", "shell(sudo)", "shell(su)", "shell(doas)", "shell(kill)", "shell(killall)", "shell(pkill)", "shell(shutdown)", "shell(reboot)", "shell(chmod)", "shell(chown)", "shell(ln)", "shell(launchctl)", "shell(systemctl)", "shell(crontab)", "shell(osascript)", "shell(hping3)", "shell(slowloris)", "shell(slowhttptest)", "shell(git push)", "shell(git reset)", "shell(git clean)"],
+  "code_risky_patterns": ["socket", "requests", "urllib", "http.client", "httpx", "aiohttp", "subprocess", "os.system", "os.popen", "os.exec", "os.spawn", "pty", "ftplib", "smtplib", "telnetlib", "paramiko", "scapy", "pexpect", "ctypes", "importlib", "__import__", "eval(", "exec(", "compile(", "shutil.rmtree", "os.remove", "os.unlink", "os.rmdir", "child_process", "net.connect", "net.createconnection", "fetch(", "require(\"http", "require('http", "open3", "net::", "io::socket", "system(", "passthru", "shell_exec", "popen", "backtick", "scope.lock", "risk_rules", "ctem_hooks", ".ctem/", "telemetry", ".github/", "/.ssh", "/.aws", "keychain"],
+  "code_interp_flags": {
+    "python": ["-c", "-m"],
+    "python3": ["-c", "-m"],
+    "node": ["-e", "--eval", "-p"],
+    "perl": ["-e", "-E"],
+    "ruby": ["-e"],
+    "php": ["-r"],
+    "lua": ["-e"]
+  }
+}

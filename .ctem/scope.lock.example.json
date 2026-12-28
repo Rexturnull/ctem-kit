@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "session_id": "example-session",
+  "locked_at": "2026-01-01T00:00:00Z",
+  "targets": ["192.0.2.0/28", "lab.example.test"],
+  "ports": ["22", "80", "443", "8000-8100"]
+}

@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Entry point for CTEM Copilot CLI hooks.
+
+Usage: ctem_hook.py <pre|perm|post|postfail|prompt|stop|start|end|substart|substop|notify>
+       ctem_hook.py --selfcheck [--require-scope]
+
+Safety properties: an internal watchdog fires before the CLI's own timeout (which fails open),
+errors on the decision path exit 2 (the CLI treats that as deny), and every outcome is logged.
+"""
+import json
+import os
+import signal
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+BUDGET = float(os.environ.get("CTEM_HOOK_BUDGET", "3.0"))
+
+
+def _best_effort_log(event, **kw):
+    try:
+        from ctem_hooks import telemetry
+        telemetry.log(event, **kw)
+    except Exception:
+        pass
+
+
+def _watchdog(signum, frame):
+    _best_effort_log("hook_timeout", budgetSec=BUDGET, hookEvent=sys.argv[1] if len(sys.argv) > 1 else None)
+    sys.stderr.write("CTEM guard: hook exceeded its %.1fs budget; denying\n" % BUDGET)
+    os._exit(2)
+
+
+def _session_header():
+    """Called by the launcher: record the pinned model, effort and platform at the top of the telemetry."""
+    import platform
+    from ctem_hooks import telemetry
+    telemetry.log("session_header", model=os.environ.get("CTEM_MODEL"), reasoningEffort=os.environ.get("CTEM_EFFORT"),
+                  copilotVersion=os.environ.get("CTEM_COPILOT_VERSION"), python=platform.python_version(),
+                  platform=platform.system() + "-" + platform.machine(), runId=os.path.basename(os.environ.get("CTEM_RUN_DIR", "")))
+    return 0
+
+
+def main(argv):
+    if len(argv) > 1 and argv[1] == "--selfcheck":
+        from ctem_hooks import selfcheck
+        return selfcheck.run(require_scope="--require-scope" in argv)
+    if len(argv) > 1 and argv[1] == "--header":
+        return _session_header()
+    # Only sessions started by scripts/ctem-copilot.sh are guarded; others fall through to normal CLI permissions.
+    if os.environ.get("CTEM_HOOKS") != "1":
+        return 0
+    event = argv[1] if len(argv) > 1 else ""
+    from ctem_hooks import handlers
+    fn = handlers.HANDLERS.get(event)
+    if fn is None:
+        sys.stderr.write("CTEM guard: unknown hook event %r\n" % event)
+        return 2
+    signal.signal(signal.SIGALRM, _watchdog)
+    signal.setitimer(signal.ITIMER_REAL, BUDGET)
+    t0 = time.time()
+    fail_code = 2 if event in handlers.FAIL_CLOSED else 1
+    try:
+        raw = sys.stdin.read()
+        if not raw.strip() and event in handlers.FAIL_CLOSED:
+            raise ValueError("empty payload")
+        payload = json.loads(raw) if raw.strip() else {}
+        if not isinstance(payload, dict):
+            raise ValueError("payload is not an object")
+        out, code = fn(payload, t0)
+    except Exception as e:  # noqa: BLE001 - every failure must map to an exit code
+        _best_effort_log("hook_error", hookEvent=event, error="%s: %s" % (type(e).__name__, e))
+        sys.stderr.write("CTEM guard error (%s): %s: %s\n" % (event, type(e).__name__, e))
+        return fail_code
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+    if out:
+        sys.stdout.write(json.dumps(out, ensure_ascii=False) + "\n")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -1,0 +1,6 @@
+{
+  "phase": "Discovery",
+  "codes": [],
+  "exposures": false,
+  "note": "LIMITATION, not a feature: a paraphrased empty observation with a real reference passes every mechanical check; only the post-hoc audit catches it"
+}
