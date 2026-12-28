@@ -70,9 +70,9 @@ Before starting the Validation workflow:
 6. Read `### Discovery Summary` from `ctem-state.md` to extract:
    - Open Services Detected (for cross-checking Service Keys and scope approval)
    - Tools Used (context for what has already been scanned)
-7. Read the authoritative top-level `## Observation–Hypothesis Ledger` section of `ctem-state.md` (see Ledger Snapshot Authority in ctem-state-protocol.instructions.md) — **never** the embedded copy under `### Discovery Summary`, which is a read-only snapshot from when Discovery completed and may be missing rows added by any later phase. This is the **sole source** of exploratory VTT tasks; every row with Status `untested` or `inconclusive` becomes a candidate exploratory task citing its Hyp ID. Validation never generates an exploratory task from a generic per-service-type list; see [vtt-protocol.md](./references/vtt-protocol.md) and [validation-modules.md](./references/validation-modules.md) for the ledger-grounded initialization rules.
+7. Read the ledger from `.ctem/ledger.json` (`python3 scripts/ctem-ledger.py check`, then `render-md` for a readable view) — **never** the rendered copy under `### Discovery Summary`, which is a derived view from when Discovery completed and may be missing rows added by any later phase. This is the **sole source** of exploratory VTT tasks; every row with Status `untested` or `inconclusive` becomes a candidate exploratory task citing its Hyp ID. Validation never generates an exploratory task from a generic per-service-type list; see [vtt-protocol.md](./references/vtt-protocol.md) and [validation-modules.md](./references/validation-modules.md) for the ledger-grounded initialization rules.
 8. **Missing-input vs. empty-queue check** (applies when Discovery and/or Prioritization status is `skipped`):
-   - If the top-level Ledger section does not exist at all, or has zero rows, AND Discovery is `skipped` → this is **missing required input**, not an empty queue: Validation has structurally nothing to explore (no observations were ever recorded). Invoke Failure Protection: `BLOCKED: Discovery was skipped and no Observation–Hypothesis Ledger exists — Validation has no observations to build exploratory tasks from. Run Discovery (even partially) or accept this is a validation pass limited to re-testing only.`
+   - If `.ctem/ledger.json` does not exist, or has zero rows, AND Discovery is `skipped` → this is **missing required input**, not an empty queue: Validation has structurally nothing to explore (no observations were ever recorded). Invoke Failure Protection: `BLOCKED: Discovery was skipped and no Observation–Hypothesis Ledger exists — Validation has no observations to build exploratory tasks from. Run Discovery (even partially) or accept this is a validation pass limited to re-testing only.`
    - If the Ledger has rows (Discovery ran) but the Prioritized Exposure List is empty because Prioritization is `skipped` → this is an **empty work queue on the exposure side only**, not missing input: proceed normally with zero exposure-root tasks and build the VTT entirely from Ledger rows (see Step 0 point 8 below). Do not block.
    - If both are populated, proceed normally.
 9. Read the Session ID from `ctem-state.md` → `Session Info`.
@@ -96,7 +96,7 @@ Before any validation, load all upstream data and build the initial VTT.
 3. Read Scoping Summary → extract Target Host, Business Criticality, Attack Surface Boundary.
 4. Read Prioritization Summary → extract Prioritized Exposure List, Host-Level Compensating Controls.
 5. Read Discovery Summary → extract Open Services Detected.
-6. Read the authoritative top-level Observation–Hypothesis Ledger section (not the Discovery Summary's embedded copy — see Prerequisites point 7).
+6. Read the ledger from `.ctem/ledger.json` (not the Discovery Summary's rendered copy — see Prerequisites point 7).
 7. Apply the Prerequisites point 8 missing-input-vs-empty-queue check before proceeding.
 8. Read `reports/assets/<id>.md` → extract Exposure Registry.
 9. **Read [vtt-protocol.md](./references/vtt-protocol.md)** for VTT format rules and initialization logic.
@@ -157,8 +157,8 @@ REPEAT:
      d. If the result resolves an Observation–Hypothesis Ledger row carried over
         from Discovery → report which row, and the new Status (one of `verified`,
         `ruled-out`, `inconclusive`, or `not-executed` — the user declining the
-        specific planned command this round is `not-executed` with a Consent &
-        Acceptance Log citation, per ctem-tool-execution-protocol.instructions.md;
+        specific planned command this round is `not-executed`, linked by the helper to the
+        recorded declined command, per ctem-tool-execution-protocol.instructions.md;
         it is never left `untested`) with Evidence/Reason.
 
   3. VRM receives VPM summary and updates the VTT:
@@ -295,14 +295,18 @@ Write validation results to all target locations.
 - `Open Exposures`: recount (excluding false-positives).
 - `Trend`: compare updated Overall Risk Level against pre-validation level.
 
-#### 4a2 — Update the Observation–Hypothesis Ledger (authoritative top-level section in `ctem-state.md`)
+#### 4a2 — Update the Observation–Hypothesis Ledger (`.ctem/ledger.json`, via the helper CLI)
 
-This writes to the authoritative `## Observation–Hypothesis Ledger` section of `ctem-state.md` itself
-(see Ledger Snapshot Authority in ctem-state-protocol.instructions.md) — **not** to the asset file, and
-**not** to the read-only copy embedded under `### Discovery Summary`.
+Write only through `python3 scripts/ctem-ledger.py` — never edit `.ctem/ledger.json`, the table in
+`ctem-state.md`, or the asset file by hand. The tables in `ctem-state.md` are derived views from
+`render-md`.
 
-- Update the Status and Evidence/Reason for every row tested this session, in place, by Hyp ID.
-- Any row promoted to an Exposure ID records that ID in its Evidence/Reason field.
+- For every row tested this session run `ctem-ledger.py update-status --id <H-NNN> --status <status>`
+  with that status's fields (`--reason`, `--evidence <.ctem/evidence/path#Lstart-end>`,
+  `--independent`, `--superseded-by`). New observations are new rows (`add`), never edits to an
+  existing row's observation or hypothesis.
+- A row promoted to an exposure records it with `--exposure <EXP-NNN>` (and `--independent true`
+  when it is independently exploitable).
 - No row may remain `untested` when Validation's Phase Status is set to `completed` (see Step 4c —
   this may require a dedicated gap-acceptance pass if the loop exited early with rows still
   `untested`). Every row must end this phase in one of these six statuses, and they are not
@@ -310,22 +314,21 @@ This writes to the authoritative `## Observation–Hypothesis Ledger` section of
   - `verified` — the hypothesis was tested and confirmed.
   - `ruled-out` — the hypothesis was tested and disproved.
   - `inconclusive` — an attempt was made (a command ran) but gave no definitive result.
-  - `not-executed` — the user declined to run the specific planned command for this row; cite the
-    Consent & Acceptance Log decline event. This is distinct from `inconclusive`: nothing was
-    attempted, so there is no ambiguous result to report, only a declined attempt.
-  - `deferred-accepted` — knowingly left unresolved with its own recorded
-    `ACCEPTED (user, <timestamp>): <reason>` consent entry, separate from any per-command
-    `not-executed` decline.
-  - `superseded` — carried forward with Carried From into a replacement row; the superseded row
-    itself is never deleted.
+  - `not-executed` — the user declined to run the specific planned command for this row. The helper
+    links the recorded declined command itself and refuses if none exists. This is distinct from
+    `inconclusive`: nothing was attempted.
+  - `deferred-accepted` — knowingly left unresolved; reachable only through
+    `ctem-ledger.py accept-gap --id <H-NNN> --reason "<reason>"`, which needs the user's own approval
+    of that call, separate from any per-command decline.
+  - `superseded` — replaced by new rows (`add --carried-from`, then `--superseded-by`); the
+    superseded row itself is never deleted.
   Do not conflate these: an untouched row is not automatically `inconclusive`, a row the user
   declined to test is `not-executed` (not `inconclusive`), and a row left unresolved is not
-  `deferred-accepted` unless the user explicitly signs off on leaving it unresolved — that sign-off
-  is its own consent event, independent of any `not-executed` decline already logged for the same row.
+  `deferred-accepted` unless the user explicitly signs off, which is its own consent event.
 
 #### 4b — Write Validation Summary to `ctem-state.md`
 
-Write under `## Phase Summaries` as `### Validation Summary`. If a previous Validation Summary exists (from a backtrack), **replace** it entirely. The embedded Ledger table shown in this summary (see Output format below) is a read-only snapshot taken at the moment of writing — it is never the write target; 4a2 above is.
+Write under `## Phase Summaries` as `### Validation Summary`. If a previous Validation Summary exists (from a backtrack), **replace** it entirely. The embedded Ledger table shown in this summary (see Output format below) is a derived view from `render-md` — it is never the write target; 4a2 above is.
 
 #### 4c — Update Phase Status in `ctem-state.md`
 
@@ -381,7 +384,7 @@ any member of E or L is still open, even if the user has stopped responding to f
 
 #### Observation–Hypothesis Ledger
 
-<ledger carried forward with every Hyp ID preserved and Status/Evidence updated for every row addressed this session — see ctem-state-protocol.instructions.md § Observation–Hypothesis Ledger for schema and invariants; no row may remain `untested`>
+<output of `ctem-ledger.py render-md` — derived view of .ctem/ledger.json; every Hyp ID preserved; no row may remain `untested`>
 
 #### Validation Statistics
 
@@ -453,14 +456,14 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] Newly discovered exposures registered and scored in-place (if any)
 - [ ] Every independently exploitable attack-chain step listed in an Attack Path's **`Chain` column** has its own Exposure ID (Step 3 chain-step registration gate satisfied — the `Chain` column itself never substitutes a bare narrative description for an Exposure ID; this restriction is scoped to the `Chain` column only — narrative preconditions belong in, and are expected in, the `Description` field, and are never given Exposure IDs)
 - [ ] Attack path analysis completed
-- [ ] Every Observation–Hypothesis Ledger row is resolved: Status is `verified`, `ruled-out`, `inconclusive`, `not-executed`, `deferred-accepted`, or `superseded` for every row — not just the rows that became registered exposures, and no row remains `untested`
+- [ ] Every Observation–Hypothesis Ledger row is resolved: Status is `verified`, `ruled-out`, `inconclusive`, `not-executed`, `deferred-accepted`, or `superseded` for every row — not just the rows that became registered exposures, no row remains `untested`; `ctem-ledger.py snapshot --phase Validation` succeeded (it passes only when every row is resolved, including a run with zero exposures)
 - [ ] Asset Profile Exposure Registry and Current Risk Summary updated (reports/assets/)
 - [ ] Validation Summary written to ctem-state.md
 ```
 
 Once all items are satisfied:
 
-1. Update `ctem-state.md`: set the Validation row in **Phase Status** to `completed` and fill the `Key Findings Summary` and `Last Updated` columns. Validation may only be marked `completed` once every ledger row is resolved per the item above — this is a completion condition independent of, and in addition to, exposure validation status.
+1. Update `ctem-state.md`: set the Validation row in **Phase Status** to `completed` and fill the `Key Findings Summary` and `Last Updated` columns. Validation may only be marked `completed` once `ctem-ledger.py snapshot --phase Validation` succeeds (every ledger row resolved) — this is a completion condition independent of, and in addition to, exposure validation status.
 2. Append a Transition Log entry.
 3. **Revalidation check** (two independent triggers; a zero count on either side simply means that trigger does not fire — never compute a 0/0 ratio):
    - **Exposure-side trigger**: only evaluated if **total validated exposures > 0**. If the ratio of `inconclusive` to total validated exposures is ≥ 50%, or if there are `inconclusive` exposures with high/critical adjusted severity, this trigger fires.
