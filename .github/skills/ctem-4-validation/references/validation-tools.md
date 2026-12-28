@@ -519,13 +519,13 @@ smbmap -H <target> | grep -i "WRITE\|READ, WRITE"
 
 ## 11. Evidence Documentation Standard
 
-Every validation attempt MUST record the following evidence for traceability (supports RQ1 field-write verification and Chapter 4 data collection), and must register an Evidence Index row (`EV-NNN`) per ctem-state-protocol.instructions.md so any Ledger or Exposure Registry row can cite it by ID.
+Every validation attempt MUST record the following evidence for traceability (supports RQ1 field-write verification and Chapter 4 data collection), and must save the raw output under `.ctem/evidence/` so any ledger row (via `--evidence` / `--source-ref` as `<path>#L<start>-<end>`) or Exposure Registry row can cite it.
 
 ### Required Fields Per Validation Attempt
 
 | Field | Description | Example |
 |-------|------------|--------|
-| **Evidence ID** | The `EV-NNN` row this attempt is recorded under in the state file's Evidence Index | `EV-007` |
+| **Evidence Ref** | The `.ctem/evidence/<path>#L<start>-<end>` this attempt's output is saved under | `.ctem/evidence/validation/ftp-1.txt#L1-20` |
 | **Timestamp** | ISO 8601 date/time of execution | `2026-05-17T14:30:00+08:00` |
 | **Exposure ID** | The exposure being validated | `EXP-003` |
 | **Command** | Exact command executed | `hydra -l anonymous -p anonymous ftp://10.10.10.21` |
