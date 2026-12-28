@@ -3,7 +3,10 @@ Paper/
 
 # ── Experiment data (not for public repo) ─────────────────────────
 experiments*/
-new_experiment/
+new_experiment/*
+# The v1.3 pre-registration material is tracked; run data and the old experiment stay local
+!new_experiment/v13/
+new_experiment/v13/runs/
 
 # ── Skill generation prompts (internal only) ──────────────────────
 GenSkillPrompt/
