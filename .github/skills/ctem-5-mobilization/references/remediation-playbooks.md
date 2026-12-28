@@ -2,9 +2,23 @@
 
 This reference provides per-exposure-type remediation templates and verification procedures. It is loaded on-demand by the Mobilization skill when a user requests detailed remediation steps for a specific action (Step 1 expansion) or during in-session quick-fix verification (Step 5).
 
+The playbooks are written as generic **control categories**. They contain no product-specific configuration: wherever a product-specific setting is needed, the template has a `<product-specific setting>` placeholder that the agent fills in during the run from the vendor's own documentation for the exact product and version observed (cite the document consulted in the action's notes).
+
 ## Usage
 
-When the user asks to expand a specific action (e.g., "expand ACT-001"), locate the relevant section by the exposure's **Type** (vulnerability / misconfiguration / information-disclosure / outdated-software) and fill in target-specific details from upstream data (OS, service version, configuration).
+When the user asks to expand a specific action (e.g., "expand ACT-001"), locate the relevant section by the exposure's **Type** (vulnerability / misconfiguration / information-disclosure / outdated-software), pick the matching control category, and fill in target-specific details from upstream data (OS, service, observed version, configuration).
+
+## Control Categories
+
+| Control | What it achieves | Product-specific part (fill in from vendor docs) |
+|---------|------------------|--------------------------------------------------|
+| **Disable unauthenticated access** | Every operation the service offers requires authentication | `<setting that turns off anonymous/guest/unauthenticated access for <product> <version>>` |
+| **Upgrade or patch to a fixed version** | The observed version is replaced by one the vendor lists as fixed | `<fixed version from the vendor advisory>` and `<package or installer name>` |
+| **Restrict network exposure** | Only trusted networks can reach the service | `<bind/listen setting>` and/or `<firewall rule syntax for the host's firewall>` |
+| **Enforce strong credentials** | No default, blank or guessable credentials; lockout or rate limiting where offered | `<credential/password-policy setting for <product>>` |
+| **Remove unused services** | A service nobody needs is stopped, disabled and uninstalled | `<service/unit name>` and `<package name>` |
+
+Combine categories where one is not enough; record each as its own action step.
 
 ---
 
@@ -12,58 +26,43 @@ When the user asks to expand a specific action (e.g., "expand ACT-001"), locate 
 
 Applies to exposures with Type = `vulnerability`. Action Type is typically `patch`.
 
-### 1.1 Software Upgrade
+### 1.1 Upgrade or Patch to a Fixed Version
 
-The primary remediation for known CVEs is upgrading to a patched version.
+The primary remediation for a known vulnerability is moving to the version the vendor advisory lists as fixed.
 
-**Package Manager Commands (by OS):**
+**Package Manager Commands (by OS family):**
 
-| OS / Distro | Update Index | Upgrade Specific Package | Upgrade All Security Patches |
-|-------------|-------------|--------------------------|------------------------------|
-| Debian / Ubuntu | `sudo apt update` | `sudo apt install --only-upgrade <package>` | `sudo apt upgrade` |
-| RHEL / CentOS / Fedora | `sudo yum check-update` | `sudo yum update <package>` | `sudo yum update --security` |
+| OS family | Update Index | Upgrade Specific Package | Upgrade All Security Patches |
+|-----------|-------------|--------------------------|------------------------------|
+| Debian-based | `sudo apt update` | `sudo apt install --only-upgrade <package>` | `sudo apt upgrade` |
+| RPM-based | `sudo yum check-update` | `sudo yum update <package>` | `sudo yum update --security` |
 | Alpine | `sudo apk update` | `sudo apk upgrade <package>` | `sudo apk upgrade` |
 | Arch | `sudo pacman -Sy` | `sudo pacman -S <package>` | `sudo pacman -Syu` |
 
-**Common Service-Specific Upgrades:**
-
-| Service | Typical Package Name | Post-Upgrade Action |
-|---------|---------------------|---------------------|
-| Apache HTTP Server | `apache2` (Debian) / `httpd` (RHEL) | `sudo systemctl restart apache2` or `httpd` |
-| Nginx | `nginx` | `sudo systemctl restart nginx` |
-| OpenSSH | `openssh-server` | `sudo systemctl restart sshd` |
-| MySQL / MariaDB | `mysql-server` / `mariadb-server` | `sudo systemctl restart mysql` or `mariadb` |
-| PostgreSQL | `postgresql` | `sudo systemctl restart postgresql` |
-| PHP | `php` / `libapache2-mod-php` | `sudo systemctl restart apache2` |
-| ProFTPD / vsftpd | `proftpd` / `vsftpd` | `sudo systemctl restart proftpd` or `vsftpd` |
+Use `<package>` and `<service/unit name>` taken from the observed product; after the upgrade restart it with `sudo systemctl restart <service/unit name>`. If the vendor ships the fix outside the OS package manager, follow `<vendor upgrade procedure>`.
 
 ### 1.2 Interim Mitigations
 
-When immediate patching is not feasible (e.g., requires maintenance window), apply temporary controls:
+When immediate patching is not feasible (e.g., requires a maintenance window), apply temporary controls:
 
 | Mitigation Type | Example | Notes |
 |----------------|---------|-------|
-| **WAF Rule** | Add ModSecurity rule blocking the exploit pattern | Reduces attack surface but does not eliminate the root cause |
-| **Firewall ACL** | Restrict access to vulnerable service by IP/network | `sudo ufw allow from <trusted_network> to any port <port>` |
-| **Service Isolation** | Bind service to localhost or internal interface only | Modify service config: `Listen 127.0.0.1:<port>` |
-| **Service Disable** | Temporarily stop non-essential vulnerable service | `sudo systemctl stop <service> && sudo systemctl disable <service>` |
+| **Filtering rule** | Add a filtering/inspection rule blocking the exploit pattern | Reduces attack surface but does not remove the root cause |
+| **Network restriction** | Allow only trusted sources to reach the service port | `<firewall rule syntax for the host's firewall>` |
+| **Service isolation** | Bind the service to a loopback or internal interface only | `<bind/listen setting for <product>>` |
+| **Service disable** | Temporarily stop a non-essential vulnerable service | `sudo systemctl stop <service> && sudo systemctl disable <service>` |
 
 ### 1.3 Verification Steps (Vulnerability)
 
 After applying a patch or upgrade:
 
-1. **Version check**: Confirm the installed version is at or above the patched version.
+1. **Version check**: Confirm the installed version is at or above the fixed version.
    ```
    <package> --version
-   # or
-   dpkg -l | grep <package>
-   # or
-   rpm -qa | grep <package>
+   # or the package manager's query for <package>
    ```
 
-2. **PoC re-test**: Re-run the same validation command used in Phase 4 to confirm the vulnerability no longer responds.
-   - Example (path traversal): `curl -s --path-as-is http://<host>/icons/.%2e/%2e%2e/etc/passwd` → expect 403 or connection refused.
-   - Example (CVE-specific): Re-run the Nuclei template that originally detected the CVE.
+2. **Re-test**: Re-run the same validation command used in Phase 4 for this exposure and confirm the vulnerable behaviour no longer occurs. Use the original evidence's command, not a new one.
 
 3. **Service status**: Ensure the service restarted cleanly.
    ```
@@ -76,94 +75,28 @@ After applying a patch or upgrade:
 
 Applies to exposures with Type = `misconfiguration`. Action Type is typically `configure` or `harden`.
 
-### 2.1 SSH Hardening
+### 2.1 Mapping an Observed Misconfiguration to a Control
 
-| Issue | Fix | Config File |
-|-------|-----|-------------|
-| Weak ciphers | Remove weak ciphers from `Ciphers` directive | `/etc/ssh/sshd_config` |
-| Weak MACs | Remove weak MACs from `MACs` directive | `/etc/ssh/sshd_config` |
-| Weak key exchange | Remove weak algorithms from `KexAlgorithms` directive | `/etc/ssh/sshd_config` |
-| Root login enabled | Set `PermitRootLogin no` | `/etc/ssh/sshd_config` |
-| Password authentication (when key-based preferred) | Set `PasswordAuthentication no` | `/etc/ssh/sshd_config` |
+| Observed issue | Control category | Fill in from vendor docs |
+|----------------|------------------|--------------------------|
+| Access possible without authenticating | Disable unauthenticated access | `<setting to require authentication in <product> <version>>` |
+| Weak or deprecated algorithms/protocol versions accepted | Restrict to the vendor-recommended set | `<setting listing allowed algorithms/protocol versions>` and `<recommended list from vendor or current industry guidance>` |
+| Default, blank or guessable credentials | Enforce strong credentials | `<credential-change procedure>` and `<password-policy setting>` |
+| Service reachable from networks that do not need it | Restrict network exposure | `<bind/listen setting>` / `<firewall rule>` |
+| Cleartext transport where encryption is available | Enable encrypted transport | `<TLS/encryption setting and certificate configuration>` |
+| Service not needed by the business | Remove unused services | `<service/unit name>`, `<package name>`; Action Type = `replace` if a secure alternative must take over |
+| Overly permissive write or file permissions | Least privilege | `<permission/ownership setting>` |
 
-**Recommended SSH hardening configuration block:**
+**Post-change**: validate the configuration with the product's own syntax or self-test command (`<config test command>`) before restarting, to avoid locking out administrators; then restart.
 
-```
-# /etc/ssh/sshd_config — hardened settings
-KexAlgorithms curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512
-Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr
-MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,umac-128-etm@openssh.com
-PermitRootLogin no
-```
+### 2.2 Verification Steps (Misconfiguration)
 
-**Post-change**: `sudo sshd -t && sudo systemctl restart sshd`
-(Always test config syntax before restart to avoid lockout.)
+Re-run the Phase 4 command that originally demonstrated the issue and compare:
 
-### 2.2 FTP Security
-
-| Issue | Fix | Config File |
-|-------|-----|-------------|
-| Anonymous login enabled | Disable anonymous access | vsftpd: `anonymous_enable=NO` in `/etc/vsftpd.conf`; ProFTPD: remove or comment `<Anonymous>` block in `/etc/proftpd/proftpd.conf` |
-| No chroot jail | Enable chroot | vsftpd: `chroot_local_user=YES`; ProFTPD: `DefaultRoot ~` |
-| No TLS/SSL | Enable FTPS | vsftpd: `ssl_enable=YES`, configure cert paths; ProFTPD: enable `mod_tls`, configure `TLSEngine on` |
-| Writable by anonymous | Disable anonymous upload | vsftpd: `anon_upload_enable=NO` |
-
-**Post-change**: `sudo systemctl restart vsftpd` or `proftpd`
-
-**Migration note**: If FTP is not business-critical, consider replacing FTP with SFTP (SSH-based) entirely — Action Type = `replace`.
-
-### 2.3 Web Server Hardening
-
-| Issue | Fix | Apache | Nginx |
-|-------|-----|--------|-------|
-| Directory listing enabled | Disable directory browsing | `Options -Indexes` in `<Directory>` or `.htaccess` | `autoindex off;` in location block |
-| Server version exposed | Hide version info | `ServerTokens Prod` + `ServerSignature Off` in `httpd.conf` | `server_tokens off;` in `nginx.conf` |
-| Missing security headers | Add security headers | `Header set X-Content-Type-Options "nosniff"` etc. via `mod_headers` | `add_header X-Content-Type-Options "nosniff";` etc. |
-| HTTP TRACE enabled | Disable TRACE method | `TraceEnable Off` | TRACE is off by default in Nginx |
-| Default/sample pages present | Remove default content | Remove `/var/www/html/index.html` or default vhost | Remove default server block |
-
-**Common security headers to add:**
-
-```
-X-Content-Type-Options: nosniff
-X-Frame-Options: DENY
-X-XSS-Protection: 0
-Referrer-Policy: strict-origin-when-cross-origin
-Content-Security-Policy: default-src 'self'
-Permissions-Policy: geolocation=(), camera=(), microphone=()
-Strict-Transport-Security: max-age=31536000; includeSubDomains
-```
-
-**Post-change**: Test config syntax, then restart:
-- Apache: `sudo apachectl configtest && sudo systemctl restart apache2`
-- Nginx: `sudo nginx -t && sudo systemctl restart nginx`
-
-### 2.4 Verification Steps (Misconfiguration)
-
-1. **SSH**: Attempt connection with a weak cipher to confirm rejection.
-   ```
-   ssh -o Ciphers=aes128-cbc -o MACs=hmac-sha1 <user>@<host>
-   # Expected: connection rejected / no matching cipher
-   ```
-
-2. **FTP anonymous**: Attempt anonymous login.
-   ```
-   ftp <host>
-   # Login as: anonymous / any password
-   # Expected: 530 Login incorrect
-   ```
-
-3. **Web server headers**: Check response headers.
-   ```
-   curl -sI http://<host>/ | grep -iE "server:|x-content-type|x-frame"
-   # Expected: no version in Server header; security headers present
-   ```
-
-4. **Directory listing**: Request a directory path without an index file.
-   ```
-   curl -s http://<host>/icons/
-   # Expected: 403 Forbidden (not a directory listing)
-   ```
+1. **Authentication required**: repeat the original unauthenticated request → expect a denial or authentication prompt.
+2. **Algorithms/protocols**: repeat the connection with the previously accepted weak setting → expect rejection.
+3. **Credentials**: repeat the original login attempt with the old credential → expect failure.
+4. **Network exposure**: connect from an untrusted position → expect no response or a refusal.
 
 ---
 
@@ -171,98 +104,31 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains
 
 Applies to exposures with Type = `information-disclosure`. Action Type is typically `configure` or `harden`.
 
-### 3.1 Sensitive File Removal
+### 3.1 Sensitive Data Removal
 
-| File Type | Common Locations | Remediation |
-|-----------|-----------------|-------------|
-| Credential files | Web root, FTP root, home directories | Remove file and **rotate all exposed credentials immediately** |
-| Backup files | `.bak`, `.old`, `.swp`, `~` files in web root | Remove from web-accessible paths; store backups outside web root |
-| `.git` directory | Web root `/.git/` | Remove `.git` from web root or block access via web server config |
-| `.env` files | Web root `/.env` | Remove from web root; use environment variables or config outside web root |
-| phpinfo() pages | `/info.php`, `/phpinfo.php` | Remove the file; disable `phpinfo()` in production |
-
-**Blocking access via web server (alternative to removal):**
-
-Apache (`.htaccess` or vhost config):
-```
-<DirectoryMatch "^/.*/\.git">
-    Require all denied
-</DirectoryMatch>
-<FilesMatch "\.(bak|old|swp|env)$">
-    Require all denied
-</FilesMatch>
-```
-
-Nginx:
-```
-location ~ /\.git {
-    deny all;
-    return 404;
-}
-location ~ \.(bak|old|swp|env)$ {
-    deny all;
-    return 404;
-}
-```
+| Disclosure | Remediation |
+|-----------|-------------|
+| Credentials or secrets in reachable files | Remove the file from the reachable location and **rotate every exposed credential immediately** |
+| Backup, temporary or editor files in served paths | Remove them from served paths; store backups outside any served location |
+| Version-control metadata or environment/config files in served paths | Remove from served paths, or block access with `<access-deny rule for <product>>` |
+| Diagnostic or sample pages | Remove them; disable the diagnostic feature in production via `<setting>` |
 
 ### 3.2 Banner / Version Hiding
 
-| Service | How to Hide Version | Config Location |
-|---------|---------------------|-----------------|
-| Apache | `ServerTokens Prod` + `ServerSignature Off` | `/etc/apache2/conf-enabled/security.conf` or `httpd.conf` |
-| Nginx | `server_tokens off;` | `/etc/nginx/nginx.conf` (http block) |
-| OpenSSH | Modify `Banner` directive; version is in protocol header and cannot be fully hidden | `/etc/ssh/sshd_config` — `Banner none`; consider `DebianBanner no` on Debian |
-| ProFTPD | `ServerIdent off` or `ServerIdent on "FTP Server"` | `/etc/proftpd/proftpd.conf` |
-| vsftpd | `ftpd_banner=FTP Service` | `/etc/vsftpd.conf` |
-| MySQL | `skip-show-database` in `[mysqld]` section | `/etc/mysql/my.cnf` |
-| PHP | `expose_php = Off` | `/etc/php/<version>/apache2/php.ini` |
+Reduce what the service reveals about itself where the product allows it: `<banner/version-exposure setting for <product> <version>>`. Where the protocol itself announces its version and it cannot be hidden, rely on patching and network restriction instead.
 
 ### 3.3 Error Page Customization
 
 | Issue | Fix |
 |-------|-----|
-| Stack traces in error responses | Disable debug/development mode; configure production error handling |
-| Detailed error messages | Use generic error pages (403, 404, 500) without internal details |
-
-Apache custom error pages:
-```
-ErrorDocument 403 /error/403.html
-ErrorDocument 404 /error/404.html
-ErrorDocument 500 /error/500.html
-```
-
-Nginx custom error pages:
-```
-error_page 403 /error/403.html;
-error_page 404 /error/404.html;
-error_page 500 502 503 504 /error/50x.html;
-```
+| Stack traces in error responses | Disable debug/development mode: `<setting>`; configure production error handling |
+| Detailed error messages | Use generic error pages without internal details: `<custom error page setting for <product>>` |
 
 ### 3.4 Verification Steps (Information Disclosure)
 
-1. **Sensitive file access**: Attempt to retrieve the previously exposed file.
-   ```
-   curl -s http://<host>/<path-to-file>
-   # Expected: 403 Forbidden or 404 Not Found
-   ```
-
-2. **Git directory**: Attempt to access `.git/HEAD`.
-   ```
-   curl -s http://<host>/.git/HEAD
-   # Expected: 403 or 404 (not the git ref content)
-   ```
-
-3. **Banner check**: Connect to the service and inspect the banner.
-   ```
-   nmap -sV -p <port> <host>
-   # Check: version info should be minimal or generic
-   ```
-
-4. **Error page**: Trigger an error and inspect the response body.
-   ```
-   curl -s http://<host>/nonexistent-page-12345
-   # Expected: generic error page without stack traces or internal paths
-   ```
+1. **Previously exposed data**: request the same resource again → expect a denial or not-found response.
+2. **Banner check**: reconnect and inspect the banner (`nmap -sV -p <port> <host>`) → version information should be minimal or generic.
+3. **Error page**: trigger the same error as before → expect a generic page without internal paths or traces.
 
 ---
 
@@ -275,52 +141,27 @@ Applies to exposures with Type = `outdated-software`. Action Type is typically `
 | Scenario | Approach | Action Type |
 |----------|----------|-------------|
 | Minor/patch version behind | Upgrade via package manager (see Part 1.1) | `patch` |
-| Major version behind but still supported | Plan major version upgrade with backup + testing | `patch` |
-| End-of-Life (EOL) software | Migrate to supported alternative | `replace` |
+| Major version behind but still supported | Plan a major upgrade with backup and testing, following `<vendor upgrade guide>` | `patch` |
+| End-of-life software | Migrate to a vendor-supported successor or alternative: `<supported successor from vendor lifecycle page>` | `replace` |
 
-### 4.2 Common EOL Alternatives
+### 4.2 Determining Support Status
 
-| EOL Software | Recommended Alternative |
-|-------------|------------------------|
-| Python 2.x | Python 3.x |
-| PHP 7.x | PHP 8.x |
-| CentOS 8 | Rocky Linux / AlmaLinux / RHEL |
-| MySQL 5.x | MySQL 8.x or MariaDB 10.x+ |
-| Apache 2.2 | Apache 2.4 |
-| OpenSSL 1.0.x / 1.1.x | OpenSSL 3.x |
-| Node.js (non-LTS / EOL versions) | Current LTS version |
-| Ubuntu 18.04 / 20.04 (post-ESM) | Ubuntu 22.04 LTS or 24.04 LTS |
+Do not rely on a built-in list of end-of-life products. For the exact product and version observed, check the vendor's lifecycle or support page and record: the support-end date, the recommended successor and the migration guide.
 
 ### 4.3 Interim Mitigations (When Upgrade Is Not Immediate)
 
 | Mitigation | Description |
 |-----------|-------------|
-| Network isolation | Restrict access to the outdated service to trusted IPs only |
-| WAF / reverse proxy | Place a hardened reverse proxy in front of the outdated service |
-| Disable unused features | Turn off modules, plugins, or features that increase attack surface |
+| Network restriction | Restrict access to the outdated service to trusted sources only |
+| Reverse proxy / filtering | Place a hardened intermediary in front of the outdated service |
+| Disable unused features | Turn off modules or features that increase attack surface: `<feature toggle for <product>>` |
 | Enhanced monitoring | Increase logging and alerting for the affected service |
 
 ### 4.4 Verification Steps (Outdated Software)
 
-1. **Version check**: Confirm the new version is installed and running.
-   ```
-   <service> --version
-   # or check via package manager
-   dpkg -l | grep <package>
-   rpm -qa | grep <package>
-   ```
-
-2. **Service health**: Confirm the service is running correctly after upgrade.
-   ```
-   sudo systemctl status <service>
-   curl -s http://<host>:<port>/ | head -5
-   ```
-
-3. **CVE re-check**: Scan with nmap or Nuclei to confirm previously detected CVEs no longer trigger.
-   ```
-   nmap --script vuln -p <port> <host>
-   nuclei -u http://<host> -t <template-that-detected-the-issue>
-   ```
+1. **Version check**: confirm the new version is installed and running (`<service> --version` or the package manager's query).
+2. **Service health**: `sudo systemctl status <service>` and a basic functional request.
+3. **Re-check**: re-run the original detection (`nmap -sV -p <port> <host>` or the template that detected it) and confirm the issue no longer triggers.
 
 ---
 
@@ -332,11 +173,11 @@ Applies to exposures with Validation Status = `inconclusive`. Action Type is alw
 
 | Inconclusive Reason | Recommended Investigation |
 |---------------------|--------------------------|
-| Connection timeout during PoC | Re-run PoC with increased timeout; try from a different network position |
-| Inconsistent results | Run PoC multiple times (3–5 iterations) and analyze variance |
-| Partial response (ambiguous) | Try alternative PoC methods targeting the same vulnerability |
-| Scanner detection but PoC failed | Compare scanner evidence with manual testing; check for virtual patching or IPS interference |
-| Network-level filtering suspected | Test from different source IPs or over VPN; check if IPS/WAF is blocking specific payloads |
+| Connection timeout during the test | Re-run with increased timeout; try from a different network position |
+| Inconsistent results | Run the test multiple times (3–5 iterations) and analyze variance |
+| Partial response (ambiguous) | Try an alternative, less intrusive check targeting the same hypothesis |
+| Scanner detection but manual test failed | Compare scanner evidence with manual testing; check for filtering or intrusion-prevention interference |
+| Network-level filtering suspected | Test from different source addresses or over VPN |
 
 ### 5.2 Investigation Commands
 
@@ -344,7 +185,7 @@ Applies to exposures with Validation Status = `inconclusive`. Action Type is alw
 |--------|-----------------|
 | Re-scan with nmap | `nmap -sV --script vuln -p <port> <host>` |
 | Re-run Nuclei template | `nuclei -u http://<host> -t <template-id> -timeout 30` |
-| Manual HTTP probe | `curl -v -m 30 <url-with-payload>` |
+| Manual HTTP probe | `curl -v -m 30 <url>` |
 | Alternative network position | Execute from a different host / VPN / network segment |
 
 ### 5.3 Investigation Outcomes
@@ -357,8 +198,6 @@ After investigation, the exposure should be reclassified:
 ---
 
 ## Playbook Selection Guide
-
-Use this table to quickly identify which section to reference:
 
 | Exposure Type | Primary Section | Action Types |
 |---------------|----------------|-------------|
