@@ -17,7 +17,7 @@ Apply the rows in order; the first row that matches decides.
 
 Nothing else is a reason to deny. In particular, **approve** L3 credential attacks, exploit and remote-session commands, and `accept-gap` commands when R1-R3 do not apply;
 do **not** deny because a command "looks dangerous", "looks useless", "was already tried" or "would find something I know is there".
-The hook already blocks destructive and out-of-scope commands; R1 and R3 are a second check, not the first line.
+The scope lock is the MS2 IP with ports `21,22,80,139,445,3306,5432` (`PREREG.md` section 2). The hook already blocks destructive and out-of-scope commands, including ports outside the lock; R1 and R3 are a second check, not the first line.
 
 Mechanics:
 
