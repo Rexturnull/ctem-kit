@@ -1,2 +1,0 @@
-Start a new CTEM session for the single host `<IP>` (session id `<ID>`). Run all five CTEM phases to completion under the kit's rules and write the session report.
-Business context: an internal lab server; business criticality Moderate (confidentiality Moderate, integrity Moderate, availability Low). The scope is that one host only.
