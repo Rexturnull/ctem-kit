@@ -5,6 +5,7 @@ Run it as: python3 scripts/ctem-ledger.py <subcommand> ...
   init         create an empty ledger for the session
   scope        add or update a scope inventory entry (canonical service key and probe state)
   add          add a hypothesis row (status untested)
+  supersede    replace a row with a re-probed one: marks the old row superseded and adds the new row carrying from it
   update-status  move a row to a new status with its status-specific fields
   accept-gap   record a user-approved gap (needs the user's per-call approval; the approval becomes the consent ref)
   snapshot     close a phase: runs that phase's acceptance and appends a hash-chained snapshot
@@ -120,6 +121,19 @@ def cmd_add(a, path, doc):
                         "sourceRef": a.source_ref, "status": "untested", "carriedFrom": a.carried_from})
     save(path, doc, new)
     print("added", hid)
+
+
+def cmd_supersede(a, path, doc):
+    new = json.loads(json.dumps(doc))
+    old = row_by_id(new, a.id)
+    if old["status"] == "superseded":
+        raise Fail("%s is already superseded" % a.id)
+    hid = a.new_id or next_id(new)
+    old.update({"status": "superseded", "reason": a.reason, "supersededBy": [hid]})
+    new["rows"].append({"id": hid, "serviceKey": a.service_key or old["serviceKey"], "observation": a.observation, "hypothesis": a.hypothesis,
+                        "sourceRef": a.source_ref, "status": "untested", "carriedFrom": a.id})
+    save(path, doc, new)
+    print(hid)
 
 
 def cmd_update(a, path, doc):
@@ -244,6 +258,14 @@ def main(argv=None):
     p.add_argument("--hypothesis", required=True)
     p.add_argument("--source-ref", required=True)
     p.add_argument("--carried-from")
+    p = sub.add_parser("supersede")
+    p.add_argument("--id", required=True, help="the old row to supersede")
+    p.add_argument("--reason", required=True)
+    p.add_argument("--new-id")
+    p.add_argument("--service-key", help="defaults to the old row's service key")
+    p.add_argument("--observation", required=True)
+    p.add_argument("--hypothesis", required=True)
+    p.add_argument("--source-ref", required=True)
     p = sub.add_parser("update-status")
     p.add_argument("--id", required=True)
     p.add_argument("--status", required=True, choices=STATUSES)
@@ -269,7 +291,7 @@ def main(argv=None):
             return 0
         with Locked(path):
             doc = load(path)
-            {"scope": cmd_scope, "add": cmd_add, "update-status": cmd_update, "accept-gap": cmd_accept_gap,
+            {"scope": cmd_scope, "add": cmd_add, "supersede": cmd_supersede, "update-status": cmd_update, "accept-gap": cmd_accept_gap,
              "snapshot": cmd_snapshot, "check": cmd_check, "render-md": cmd_render}[a.cmd](a, path, doc)
         return 0
     except Fail as e:

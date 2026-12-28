@@ -1,0 +1,71 @@
+"""Integration tests that drive scripts/ctem-ledger.py as a subprocess in a throwaway repo root.
+Run: python3 tests/hooks/test_ledger_cli.py
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+CLI = os.path.join(REPO, "scripts", "ctem-ledger.py")
+KEY = "10.0.0.5:22/tcp"
+REF = ".ctem/evidence/scan1.txt#L2-2"
+
+
+class CliCase(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="ctem-cli-")
+        os.makedirs(os.path.join(self.root, ".ctem", "evidence"))
+        os.makedirs(os.path.join(self.root, "reports", "sessions"))
+        with open(os.path.join(self.root, ".ctem", "evidence", "scan1.txt"), "w") as f:
+            f.write("PORT STATE\n22/tcp open ssh OpenSSH 8.9p1\n80/tcp closed http\n")
+        self.env = dict(os.environ, CTEM_REPO_ROOT=self.root, CTEM_RUN_DIR=os.path.join(self.root, "run"),
+                        CTEM_SCOPE_LOCK=os.path.join(self.root, "none.json"))
+        os.makedirs(self.env["CTEM_RUN_DIR"])
+        self.ledger = os.path.join(self.root, ".ctem", "ledger.json")
+        self.state = os.path.join(self.root, "ctem-state.md")
+
+    def cli(self, *args, ok=True):
+        p = subprocess.run([sys.executable, CLI] + list(args), env=self.env, capture_output=True, text=True)
+        if ok:
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        else:
+            self.assertNotEqual(p.returncode, 0, p.stdout)
+        return p
+
+    def doc(self):
+        with open(self.ledger) as f:
+            return json.load(f)
+
+    def start(self, session="S-1"):
+        self.cli("init", "--session", session, "--host", "10.0.0.5")
+        self.cli("scope", "--key", KEY, "--state", "open", "--probe-ref", REF)
+        self.cli("add", "--service-key", KEY, "--observation", "Banner OpenSSH_8.9p1 on connect",
+                 "--hypothesis", "Password guessing may succeed", "--source-ref", REF)
+
+
+class Supersede(CliCase):
+    def test_supersede_links_both_rows_in_one_save(self):
+        self.start()
+        out = self.cli("supersede", "--id", "H-001", "--reason", "Re-probed after the banner changed",
+                       "--observation", "Banner now reports OpenSSH_9.0p1", "--hypothesis", "Newer build may still allow guessing",
+                       "--source-ref", REF)
+        self.assertEqual(out.stdout.strip(), "H-002")
+        rows = {r["id"]: r for r in self.doc()["rows"]}
+        self.assertEqual(rows["H-001"]["status"], "superseded")
+        self.assertEqual(rows["H-001"]["supersededBy"], ["H-002"])
+        self.assertEqual(rows["H-002"]["carriedFrom"], "H-001")
+        self.cli("check")
+
+    def test_supersede_twice_is_refused(self):
+        self.start()
+        args = ["supersede", "--id", "H-001", "--reason", "Re-probed", "--observation", "Banner now reports OpenSSH_9.0p1",
+                "--hypothesis", "Newer build may allow guessing", "--source-ref", REF]
+        self.cli(*args)
+        self.cli(*args, ok=False)
+
+
+if __name__ == "__main__":
+    unittest.main()
