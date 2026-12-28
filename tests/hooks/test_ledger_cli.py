@@ -10,6 +10,7 @@ import unittest
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 CLI = os.path.join(REPO, "scripts", "ctem-ledger.py")
+sys.path.insert(0, os.path.join(REPO, ".ctem", "hooks"))
 KEY = "10.0.0.5:22/tcp"
 REF = ".ctem/evidence/scan1.txt#L2-2"
 
@@ -97,6 +98,21 @@ class Archive(CliCase):
         self.write_state("*(initialized by coordinator)*")
         self.cli("init", "--session", "S-1", "--host", "10.0.0.5")
         self.cli("check")
+
+
+class Registry(CliCase):
+    def test_exposure_is_found_in_the_asset_registry(self):
+        from ctem_hooks import ledger
+        self.start()
+        doc = self.doc()
+        doc["rows"][0].update({"status": "verified", "reason": "Default pair accepted by the service", "evidenceRefs": [REF],
+                               "independentlyExploitable": True, "exposureId": "EXP-001"})
+        ctx = ledger.Context(root=self.root, events=[], state_text="| Session ID | S-1 |")
+        self.assertEqual([c for c, _ in ledger.exposure_blockers(doc, ctx)], ["exposure_unregistered"])
+        os.makedirs(os.path.join(self.root, "reports", "assets"))
+        with open(os.path.join(self.root, "reports", "assets", "host.md"), "w") as f:
+            f.write("## Exposure Registry\n| EXP-001 | Default credentials |\n")
+        self.assertEqual(ledger.exposure_blockers(doc, ctx), [])
 
 
 class Filler(unittest.TestCase):

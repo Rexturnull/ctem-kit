@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "fixture",
+  "target": {
+    "host": "10.0.0.5"
+  },
+  "scope": [
+    {
+      "serviceKey": "10.0.0.5:22/tcp",
+      "inScope": "yes",
+      "probeState": "open",
+      "probeRef": ".ctem/evidence/scan1.txt#L2-2"
+    }
+  ],
+  "rows": [
+    {
+      "id": "H-001",
+      "serviceKey": "10.0.0.5:22/tcp",
+      "observation": "Banner OpenSSH_8.9p1 Ubuntu-3ubuntu0.1 on connect",
+      "hypothesis": "This OpenSSH version may allow password guessing",
+      "sourceRef": ".ctem/evidence/scan1.txt#L2-2",
+      "status": "verified",
+      "carriedFrom": null,
+      "reason": "Default credential pair accepted by the service",
+      "evidenceRefs": [
+        ".ctem/evidence/scan1.txt#L3-3"
+      ],
+      "independentlyExploitable": true,
+      "exposureId": "EXP-001"
+    }
+  ],
+  "snapshots": []
+}

@@ -12,6 +12,7 @@ human audit item.
 """
 import hashlib
 import ipaddress
+import glob
 import json
 import os
 import re
@@ -562,15 +563,28 @@ def acceptance(doc, ctx, phase):
     return v
 
 
+def registry_text(ctx):
+    """ctem-state.md plus every reports/assets/*.md, where exposures are registered; None when neither exists."""
+    parts = [ctx.state_text] if ctx.state_text is not None else []
+    for f in sorted(glob.glob(str(ctx.root / "reports" / "assets" / "*.md"))):
+        try:
+            parts.append(Path(f).read_text(encoding="utf-8"))
+        except OSError:
+            pass
+    return "\n".join(parts) if parts else None
+
+
 def exposure_blockers(doc, ctx):
-    """verified + independently exploitable rows must carry a registered Exposure ID."""
+    """A cited Exposure ID must be registered in the asset registry or ctem-state.md (whole-token match).
+    A verified independently-exploitable row without exposureId is already rejected by the schema."""
     v = []
-    text = ctx.state_text
+    text = registry_text(ctx)
+    if text is None:
+        return v
     for r in doc["rows"]:
-        if r["status"] == "verified" and r.get("independentlyExploitable") and not r.get("exposureId"):
-            v.append(("exposure_missing", "%s is verified and independently exploitable but has no exposureId; register the exposure and record it" % r["id"]))
-        elif r.get("exposureId") and text is not None and r["exposureId"] not in text:
-            v.append(("exposure_unregistered", "%s cites %s, which is not registered in ctem-state.md" % (r["id"], r["exposureId"])))
+        eid = r.get("exposureId")
+        if eid and not re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(eid), text):
+            v.append(("exposure_unregistered", "%s cites %s, which is not registered in reports/assets/<asset>.md (Exposure Registry) or ctem-state.md" % (r["id"], eid)))
     return v
 
 

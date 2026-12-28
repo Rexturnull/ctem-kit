@@ -131,6 +131,8 @@ def build():
     case("i08_verified_independent_without_exposure_id", base(rows=[row("H-001", S22, "verified", reason="Default pair accepted", evidenceRefs=[R2], independentlyExploitable=True)]),
          None, ["schema"], note="the schema itself requires exposureId when independentlyExploitable is true")
     case("i09_exposure_not_registered_in_state", base(rows=[verified()]), None, ["exposure_unregistered"], exposures=True, stateText="no exposure table yet")
+    case("i41_exposure_id_prefix_collision", base(rows=[verified()]), None, ["exposure_unregistered"], exposures=True,
+         stateText="| 1 | EXP-0010 | Some other exposure | ... |", note="EXP-001 must not match inside EXP-0010")
     case("i10_noncanonical_service_key", base(rows=[row("H-001", "10.0.0.05:22/tcp")], scope=[{"serviceKey": "10.0.0.05:22/tcp", "inScope": "yes", "probeState": "open", "probeRef": R1}]),
          None, ["service_key"])
     # ---- references
