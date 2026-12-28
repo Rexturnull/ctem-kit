@@ -301,7 +301,7 @@ Regulatory Context does **not** alter SLA defaults — it provides additional co
 | **Fix-check itself** (did the applied fix actually work?) | This step, per-action, user-triggered | No — runs independently any time the user reports a fix |
 | **Mobilization phase completion** (6c) | Whole-phase gate: Phase Status → `completed` | Never depends on ledger resolution — an `untested` row this step appends does not block it; the only ledger check is that fix-check results do not regress an earlier resolved status |
 | **Snapshot versioning** (`snapshot --phase Mobilization`, and the rendered Ledger subsection under Mobilization Summary) | Taken at the moment of 6c's phase completion | Depends on phase completion timing only, not on fix-check outcomes individually |
-| **Gap acceptance** (`deferred-accepted` on a new row this step appends) | Its own explicit consent event: `ctem-ledger.py accept-gap`, which needs the user's separate approval | Only happens if the user affirmatively declines to pursue the new observation — never a default |
+| **Gap acceptance** (`deferred-accepted` on a new row this step appends) | Its own explicit consent event: `ctem-ledger.py accept-gap` (CTEM-EXPLAIN header first, then the user approves the ask, then the command runs), which needs the user's separate approval | Only happens if the user affirmatively declines to pursue the new observation — never a default |
 
 
 Provide verification for fixes the user applies during the session.
@@ -342,7 +342,7 @@ REPEAT (user-triggered):
        is a separate concern from Mobilization's own phase completion and from snapshot
        versioning (see 6c below). Only mark the new row `deferred-accepted` if the user
        takes the **separate, explicit action** of declining to pursue it this session,
-       through `ctem-ledger.py accept-gap --id <H-NNN> --reason "<reason>"` — gap
+       through `ctem-ledger.py accept-gap --id <H-NNN> --reason "<reason>"` (CTEM-EXPLAIN header, user approves the ask, then the command runs) — gap
        acceptance always needs its own independent approval, distinct from any consent
        already given for the verification command itself. A row
        left `untested` because the user simply didn't address it yet is not the same as

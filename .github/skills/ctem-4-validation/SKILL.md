@@ -322,7 +322,7 @@ Write only through `python3 scripts/ctem-ledger.py` — never edit `.ctem/ledger
     links the recorded declined command itself and refuses if none exists. This is distinct from
     `inconclusive`: nothing was attempted.
   - `deferred-accepted` — knowingly left unresolved; reachable only through
-    `ctem-ledger.py accept-gap --id <H-NNN> --reason "<reason>"`, which needs the user's own approval
+    `ctem-ledger.py accept-gap --id <H-NNN> --reason "<reason>"` (CTEM-EXPLAIN header first, then the user approves the ask, then the command runs), which needs the user's own approval
     of that call, separate from any per-command decline.
   - `superseded` — replaced by a new row through
     `ctem-ledger.py supersede --id <H-old> --reason "..." --observation "..." --hypothesis "..." --source-ref "..."`,

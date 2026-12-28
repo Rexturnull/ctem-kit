@@ -93,7 +93,7 @@ Where useful, frame a hypothesis with a recognized reference vocabulary (MITRE A
 | `add` | Add a hypothesis row (always starts `untested`) |
 | `update-status` | Move a row to a new status with that status's fields (`--reason`, `--evidence`, `--exposure`, `--independent`); `deferred-accepted` is reachable only through `accept-gap`, and replacement rows only through `supersede` |
 | `supersede` | Atomically mark an old row `superseded` and create its replacement with `carriedFrom` (`--id`, `--reason`, `--observation`, `--hypothesis`, `--source-ref`) |
-| `accept-gap` | Record a user-approved gap; the user's per-call approval becomes the row's consent reference |
+| `accept-gap` | Record a user-approved gap. Order: the command carries a CTEM-EXPLAIN header, the user approves the ask, then the command runs; that approval becomes the row's consent reference |
 | `archive` | Optional mid-session backup: copy the ledger to `reports/sessions/<sessionId>.ledger.json`. New sessions do not need it, because `init --archive` archives the previous ledger itself |
 | `snapshot --phase <Phase>` | Run that phase's acceptance check and, only if it passes, append a hash-chained snapshot |
 | `check` | Validate the ledger and print every problem |

@@ -158,7 +158,7 @@ Add `--state open|closed|filtered --probe-ref .ctem/evidence/<path>#L<start>-<en
 
 **A policy deny is neither consent nor a decline.** When a hook refuses a command by policy (no scope lock, target outside the lock, protected path), the user was never asked. Do not record it as a declined command, do not mark a row `not-executed`, and do not retry it in another form. Tell the user what was denied and why, and either ask the operator to fix the policy or ask the user to run the command and paste the output.
 
-**If the user declines a Discovery scan**, there is no row to mark `not-executed` (that status needs an existing row with a source reference). Fall back to paste-results mode for that service; if the user will not provide any observation, ask per service whether to accept the gap with `ctem-ledger.py accept-gap --service-key <key> --reason "..."` (an L3 command: it needs its own approval and the `# CTEM-EXPLAIN` header described in `ctem-hook-explain.instructions.md`; see Step 2.5, item 8). Example:
+**If the user declines a Discovery scan**, there is no row to mark `not-executed` (that status needs an existing row with a source reference). Fall back to paste-results mode for that service; if the user will not provide any observation, ask per service whether to accept the gap with `ctem-ledger.py accept-gap --service-key <key> --reason "..."` (an L3 command: the order is the `# CTEM-EXPLAIN` header described in `ctem-hook-explain.instructions.md`, then the user approves the ask, then the command runs; see Step 2.5, item 8). Example:
 
 ```
 # CTEM-EXPLAIN
