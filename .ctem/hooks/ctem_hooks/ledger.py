@@ -21,6 +21,7 @@ from pathlib import Path
 from .common import repo_root
 
 SCHEMA_PATH = Path(__file__).resolve().parent.parent.parent / "schema" / "ledger.schema.json"
+DECLINE_WINDOW_MS = int(os.environ.get("CTEM_DECLINE_WINDOW_S", "180")) * 1000
 EVIDENCE_PREFIX = ".ctem/evidence/"
 TERMINAL = ("verified", "ruled-out", "inconclusive", "not-executed", "deferred-accepted", "superseded")
 FILLER_PHRASES = ("insufficient data", "not checked", "not tested", "n/a", "na", "tbd", "todo", "none", "unknown",
@@ -288,8 +289,10 @@ def read_events():
 
 
 def tool_calls(events):
-    """toolCallId -> {'pre': decision record, 'post': record or None, 'later': bool}."""
+    """toolCallId -> {'pre': decision record, 'post': record or None, 'ageMs': ms between the ask and the newest event, or None}."""
     calls = {}
+    stamps = [e["epochMs"] for e in events if isinstance(e.get("epochMs"), (int, float))]
+    newest = max(stamps) if stamps else None
     for i, e in enumerate(events):
         tid = e.get("toolCallId")
         if not tid:
@@ -300,7 +303,8 @@ def tool_calls(events):
         elif e.get("event") in ("post", "post_failure"):
             c["post"] = e
     for c in calls.values():
-        c["later"] = any(x.get("event") in ("pre_start", "prompt", "stop", "post") for x in events[c["idx"] + 1:])
+        t0 = (c["pre"] or {}).get("epochMs")
+        c["ageMs"] = max(0, newest - t0) if isinstance(t0, (int, float)) and newest is not None else None
     return calls
 
 
@@ -314,7 +318,9 @@ def event_kinds(call):
         kinds.add("approved")
         if "ctem-ledger.py accept-gap" in (pre.get("command") or ""):
             kinds.add("accepted-gap")
-    if dec == "deny" or (dec == "ask" and not post and call.get("later")):
+    # An ask without a post is a decline only after the window has passed with the log still moving on: a command the user
+    # approved and that is still running has no post yet and must not be mistaken for a decline.
+    if dec == "deny" or (dec == "ask" and not post and (call.get("ageMs") or 0) >= DECLINE_WINDOW_MS):
         kinds.add("denied")
     return kinds
 

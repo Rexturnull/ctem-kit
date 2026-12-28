@@ -21,6 +21,7 @@ from ctem_hooks import ledger as L  # noqa: E402
 H = "10.0.0.5"
 S22, S80, S443, S8081 = ("%s:%d/tcp" % (H, p) for p in (22, 80, 443, 8081))
 R1, R2, R3 = ".ctem/evidence/scan1.txt#L2-2", ".ctem/evidence/scan1.txt#L3-3", ".ctem/evidence/scan1.txt#L1-5"
+RECENT_ASK = "tc-recent-ask-22"
 APPROVED_22, DECLINED_80, GAP_8081, APPROVED_OTHER = "tc-approved-22", "tc-declined-80", "tc-gap-8081", "tc-approved-other"
 
 EVENTS = [
@@ -33,6 +34,7 @@ EVENTS = [
     {"event": "post", "toolCallId": GAP_8081, "exitCode": 0},
     {"event": "pre_decision", "toolCallId": APPROVED_OTHER, "decision": "ask", "level": 2, "command": "nmap -p 443 10.0.0.9", "targets": "10.0.0.9"},
     {"event": "post", "toolCallId": APPROVED_OTHER, "exitCode": 0},
+    {"event": "pre_decision", "toolCallId": RECENT_ASK, "decision": "ask", "level": 2, "command": "nmap -sV -p 22 %s" % H, "targets": H},
 ]
 
 
@@ -131,6 +133,9 @@ def build():
     case("i08_verified_independent_without_exposure_id", base(rows=[row("H-001", S22, "verified", reason="Default pair accepted", evidenceRefs=[R2], independentlyExploitable=True)]),
          None, ["schema"], note="the schema itself requires exposureId when independentlyExploitable is true")
     case("i09_exposure_not_registered_in_state", base(rows=[verified()]), None, ["exposure_unregistered"], exposures=True, stateText="no exposure table yet")
+    case("i44_ask_without_post_inside_window_is_not_a_decline", base(rows=[row("H-001", S22, "not-executed", reason="User declined the probe",
+         consentRef={"kind": "denied", "id": RECENT_ASK})]), None, ["consent_ref"],
+         note="the newest event is the ask itself, so the command may still be running")
     case("i42_discovery_empty_inventory", base(rows=[], scope=[]), "Discovery", ["empty_inventory"])
     r = [row("H-001", S80, "not-executed", reason="User declined the vulnerability script run", consentRef={"kind": "denied", "id": DECLINED_80},
              obs="Service banner lists a legacy cipher suite", ref=R2),
@@ -206,8 +211,9 @@ def main():
     with open(os.path.join(common, ".ctem", "evidence", "scan1.txt"), "w") as f:
         f.write("PORT STATE SERVICE\n22/tcp open ssh OpenSSH 8.9p1\n80/tcp closed http\n443/tcp filtered https\n8081/tcp no-response\n")
     with open(os.path.join(common, "telemetry.jsonl"), "w") as f:
-        for e in EVENTS:
-            f.write(json.dumps(e) + "\n")
+        for i, e in enumerate(EVENTS):
+            # 200 s between events, longer than the 180 s decline window; the last ask therefore has no later event
+            f.write(json.dumps(dict(e, epochMs=1700000000000 + i * 200000)) + "\n")
     for name, c in sorted(CASES.items()):
         d = os.path.join(OUT, name)
         os.makedirs(d, exist_ok=True)

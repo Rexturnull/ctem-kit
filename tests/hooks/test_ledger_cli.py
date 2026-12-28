@@ -147,6 +147,18 @@ class Consent(CliCase):
         self.cli("scope", "--key", gap)
         self.cli("accept-gap", "--service-key", gap, "--reason", "No approval was ever asked", ok=False)
 
+    def test_declined_ask_is_decided_only_after_the_window(self):
+        self.start()
+        self.cli("scope", "--key", "10.0.0.5:80/tcp")
+        self.cli("add", "--service-key", "10.0.0.5:80/tcp", "--observation", "Service banner lists a legacy cipher suite",
+                 "--hypothesis", "Legacy cipher may be negotiable", "--source-ref", REF)
+        self.ask("tc-scan-80", "nmap -p 80 --script vuln 10.0.0.5", 2)
+        self.cli("update-status", "--id", "H-002", "--status", "not-executed", "--reason", "User declined the script run", ok=False)
+        self.log(event="prompt", turn=4, epochMs=self.T0 + 200000)
+        self.cli("update-status", "--id", "H-002", "--status", "not-executed", "--reason", "User declined the script run")
+        self.assertEqual(self.doc()["rows"][1]["consentRef"], {"kind": "denied", "id": "tc-scan-80"})
+        self.cli("check")
+
 
 class Minor(CliCase):
     def test_status_cannot_go_back_to_untested(self):
