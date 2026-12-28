@@ -196,7 +196,7 @@ Start with `--level 1 --risk 1`. Data extraction is out of scope for validation 
 ## 7. Manual Interaction and TLS Checks
 
 ```bash
-# Banner and capability read on any TCP service
+# Banner read on any TCP service (read-only = scan-class; sending any verb or data = attack-class, individual consent)
 nc -nv <target> <port>
 
 # TLS versions and cipher acceptance

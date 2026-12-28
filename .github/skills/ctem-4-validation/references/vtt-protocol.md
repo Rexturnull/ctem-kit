@@ -111,7 +111,7 @@ Append the judgment to the root task:
    | A reachable path, parameter or endpoint | Test the input-handling behaviour the observation points to (does it accept unexpected input, does it disclose data) |
    | A configuration or protocol setting visible in the output (e.g. weak algorithm, permissive option) | Verify the setting directly and judge whether it can be abused as observed |
    | A login surface | Credential testing only with explicit individual consent and a user-supplied or scoped wordlist; never a built-in default-credential table |
-   | Anything else unexpected | Record it as a new observation with its own hypothesis, then test it the same way |
+   | Anything else unexpected (including no banner, no version and no known verb) | Record one observation and form only a conservative hypothesis (e.g. "the port accepts connections but returns nothing: is something filtering or wrapping it?"). Run one minimal probe; if it yields nothing further, mark the row `inconclusive` and, if nothing else can be tested, use `accept-gap` (consent per the state protocol). Do not loop by re-recording the same observation |
 
    If the ledger has no row calling for a given test, do not add it.
 
