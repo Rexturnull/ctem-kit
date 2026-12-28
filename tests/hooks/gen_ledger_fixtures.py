@@ -131,6 +131,14 @@ def build():
     case("i08_verified_independent_without_exposure_id", base(rows=[row("H-001", S22, "verified", reason="Default pair accepted", evidenceRefs=[R2], independentlyExploitable=True)]),
          None, ["schema"], note="the schema itself requires exposureId when independentlyExploitable is true")
     case("i09_exposure_not_registered_in_state", base(rows=[verified()]), None, ["exposure_unregistered"], exposures=True, stateText="no exposure table yet")
+    case("i42_discovery_empty_inventory", base(rows=[], scope=[]), "Discovery", ["empty_inventory"])
+    r = [row("H-001", S80, "not-executed", reason="User declined the vulnerability script run", consentRef={"kind": "denied", "id": DECLINED_80},
+             obs="Service banner lists a legacy cipher suite", ref=R2),
+         row("H-002", S80, "not-executed", reason="User declined the vulnerability script run", consentRef={"kind": "denied", "id": DECLINED_80},
+             obs="Service answers with a legacy handshake", ref=R2)]
+    case("i43_decline_event_reused", base(rows=r, scope=[{"serviceKey": S80, "inScope": "yes", "probeState": "open", "probeRef": R2}]), None, ["consent_reused"])
+    case("v09_host_level_scope_key", base(rows=[row("H-001", "host-level", obs="Host answers ICMP echo requests with a stable TTL", hyp="Host may be reachable from the whole segment")],
+         scope=[{"serviceKey": "host-level", "inScope": "yes", "probeState": "open", "probeRef": R1}]), "Discovery")
     case("i41_exposure_id_prefix_collision", base(rows=[verified()]), None, ["exposure_unregistered"], exposures=True,
          stateText="| 1 | EXP-0010 | Some other exposure | ... |", note="EXP-001 must not match inside EXP-0010")
     case("i10_noncanonical_service_key", base(rows=[row("H-001", "10.0.0.05:22/tcp")], scope=[{"serviceKey": "10.0.0.05:22/tcp", "inScope": "yes", "probeState": "open", "probeRef": R1}]),

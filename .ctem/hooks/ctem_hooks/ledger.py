@@ -331,11 +331,18 @@ def bound_to(call, service_key, hyp_id=None):
     return host in text.lower() and re.search(r"(?<![\d.])%s(?![\d.])" % m.group("port"), text) is not None
 
 
-def find_consent(events, kind, service_key, hyp_id=None):
-    """Latest toolCallId whose event has `kind` and is bound to the service/hypothesis (used by the helper CLI)."""
+def consent_ids_used(doc, skip_row=None):
+    """toolCallIds already cited as consent by other rows or scope entries."""
+    used = set(e["gapRef"]["id"] for e in doc["scope"] if e.get("gapRef"))
+    used |= set(r["consentRef"]["id"] for r in doc["rows"] if r.get("consentRef") and r["id"] != skip_row)
+    return used
+
+
+def find_consent(events, kind, service_key, hyp_id=None, exclude=()):
+    """Latest unused toolCallId whose event has `kind` and is bound to the service/hypothesis (used by the helper CLI)."""
     best = None
     for tid, call in tool_calls(events).items():
-        if kind in event_kinds(call) and bound_to(call, service_key, hyp_id):
+        if tid not in exclude and kind in event_kinds(call) and bound_to(call, service_key, hyp_id):
             if best is None or call["idx"] > best[1]:
                 best = (tid, call["idx"])
     return best[0] if best else None
@@ -383,6 +390,13 @@ def check_references(doc, ctx):
             p = _consent_problem(ctx, e["gapRef"], e["serviceKey"], None, calls)
             if p:
                 v.append(("consent_ref", "scope %s gapRef: %s" % (e["serviceKey"], p)))
+    cited = {}
+    for r in doc["rows"]:
+        ref = r.get("consentRef")
+        if ref:
+            if ref["id"] in cited:
+                v.append(("consent_reused", "%s consentRef %s was already used by %s; every row needs its own recorded decision" % (r["id"], ref["id"], cited[ref["id"]])))
+            cited.setdefault(ref["id"], r["id"])
     for r in doc["rows"]:
         for field in ["sourceRef"] + ["evidenceRefs"]:
             refs = [r.get(field)] if field == "sourceRef" else r.get(field, [])
@@ -425,7 +439,7 @@ def check_semantics(doc, ctx):
         p = key_problem(k)
         if p:
             v.append(("service_key", "scope %s: %s" % (k, p)))
-        elif k == "host-level" or key_host(k) != host:
+        elif k != "host-level" and key_host(k) != host:
             v.append(("foreign_host", "scope %s is not a service of target %s" % (k, host)))
     ids = {}
     for r in doc["rows"]:
@@ -537,6 +551,8 @@ def acceptance(doc, ctx, phase):
     Mobilization: fix-check rows only. Other phases have no ledger gate."""
     v = []
     if phase in ("Discovery", "Validation"):
+        if phase == "Discovery" and not doc["scope"]:
+            v.append(("empty_inventory", "Discovery needs a scope inventory; register each in-scope service with 'ctem-ledger.py scope'"))
         cov = coverage(doc, ctx)
         for k in cov["uncovered"]:
             v.append(("coverage_gap", "in-scope service %s has no source-referenced row, closed/filtered probe record or accepted gap. "

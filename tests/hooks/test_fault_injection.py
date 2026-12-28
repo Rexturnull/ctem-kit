@@ -220,6 +220,35 @@ class Policy(Base):
             self.assertEqual(d, "allow", (sub, why))
         self.assertEqual(self.decision("python3 scripts/ctem-ledger.py accept-gap --reason x")[0], "deny")
 
+    def test_f35_evidence_is_append_only(self):
+        root = os.path.join(self.tmp, "repo")
+        ev = os.path.join(root, ".ctem", "evidence")
+        os.makedirs(ev)
+        with open(os.path.join(ev, "old.txt"), "w") as f:
+            f.write("x\n")
+        self.n += 1
+        def pre(path):
+            return self.hook("pre", {"sessionId": "s", "toolCallId": "e%d" % self.n, "toolName": "create",
+                                     "toolArgs": {"path": path, "file_text": "y"}, "cwd": root}, CTEM_REPO_ROOT=root)[1]
+        self.n += 1
+        out = pre(os.path.join(ev, "old.txt"))
+        self.assertEqual(out["permissionDecision"], "deny")
+        self.assertIn("append-only", out["permissionDecisionReason"])
+        self.n += 1
+        self.assertEqual(pre(os.path.join(ev, "new.txt"))["permissionDecision"], "allow")
+
+    def test_f36_no_batch_grant_without_a_phase(self):
+        cmd = EXPLAIN + "nmap -sV -p 22 192.0.2.5"
+        grants = os.path.join(self.run_dir, "grants.json")
+        self.assertEqual(self.decision(cmd)[0], "ask")
+        with open(grants) as f:
+            self.assertEqual(len(json.load(f)["pending"]), 1)
+        with open(self.state, "w") as f:
+            f.write("no phase here\n")
+        self.assertEqual(self.decision(cmd)[0], "ask")
+        with open(grants) as f:
+            self.assertEqual(len(json.load(f)["pending"]), 1)
+
     def test_f21_apply_patch_paths(self):
         def patch(body):
             self.n += 1

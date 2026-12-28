@@ -100,6 +100,17 @@ class Archive(CliCase):
         self.cli("check")
 
 
+class Minor(CliCase):
+    def test_status_cannot_go_back_to_untested(self):
+        self.start()
+        self.cli("update-status", "--id", "H-001", "--status", "untested", ok=False)
+
+    def test_render_md_lists_a_repeated_ref_once(self):
+        self.start()
+        self.cli("update-status", "--id", "H-001", "--status", "ruled-out", "--reason", "Default pair rejected by the service", "--evidence", REF)
+        self.assertEqual(self.cli("render-md").stdout.count(REF), 1)
+
+
 class StopGate(CliCase):
     PHASES = "| 1 | Scoping | completed | x | y |\n| 2 | Discovery | %s | x | y |\n| 3 | Prioritization | not_started | - | - |\n"
 

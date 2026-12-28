@@ -54,7 +54,7 @@
     "probeState": {"enum": ["open", "closed", "filtered", "unscanned"]},
     "status": {"enum": ["untested", "verified", "ruled-out", "inconclusive", "not-executed", "deferred-accepted", "superseded"]},
     "consentRef": {
-      "description": "Points at an event recorded by the hook telemetry. kind approved|denied: id is the toolCallId of a preToolUse decision. kind accepted-gap: id is the toolCallId of an approved 'ctem-ledger.py accept-gap' command. The validator checks the event exists, has this kind and is bound to the row's serviceKey or Hyp ID.",
+      "description": "Points at an event recorded by the hook telemetry. kind approved|denied: id is the toolCallId of a preToolUse decision. kind accepted-gap: id is the toolCallId of an approved 'ctem-ledger.py accept-gap' command. Kind 'approved' is reserved: the helper CLI never writes it today and no status requires it; it is kept for a future status that cites an approved command. A denied or accepted-gap event is consumed by one row only. The validator checks the event exists, has this kind and is bound to the row's serviceKey or Hyp ID.",
       "type": "object",
       "additionalProperties": false,
       "required": ["kind", "id"],

@@ -169,10 +169,9 @@ def cmd_update(a, path, doc):
     r = row_by_id(new, a.id)
     if a.status == "deferred-accepted":
         raise Fail("use 'accept-gap' for deferred-accepted: it needs the user's approval")
+    if a.status == "untested":
+        raise Fail("a row never goes back to untested; use 'supersede' to re-probe it with a new row")
     r["status"] = a.status
-    for f in ("reason", "exposureId", "independentlyExploitable", "supersededBy", "evidenceRefs", "consentRef"):
-        if a.status in ("untested",):
-            r.pop(f, None)
     if a.reason:
         r["reason"] = a.reason
     if a.evidence:
@@ -184,7 +183,7 @@ def cmd_update(a, path, doc):
     if a.superseded_by:
         r["supersededBy"] = [x.strip() for x in a.superseded_by.split(",") if x.strip()]
     if a.status == "not-executed":
-        tid = L.find_consent(L.read_events(), "denied", r["serviceKey"], r["id"])
+        tid = L.find_consent(L.read_events(), "denied", r["serviceKey"], r["id"], L.consent_ids_used(doc, r["id"]))
         if not tid:
             raise Fail("no recorded declined or denied command for %s or %s; a not-executed row needs one" % (r["id"], r["serviceKey"]))
         r["consentRef"] = {"kind": "denied", "id": tid}
@@ -192,12 +191,12 @@ def cmd_update(a, path, doc):
     print("updated", a.id, a.status)
 
 
-def pending_gap_call(service_key, hid):
+def pending_gap_call(service_key, hid, exclude=()):
     events = L.read_events()
     best = None
     for tid, c in L.tool_calls(events).items():
         pre = c.get("pre") or {}
-        if (not c.get("post") and pre.get("decision") == "ask" and "ctem-ledger.py accept-gap" in (pre.get("command") or "")
+        if (tid not in exclude and not c.get("post") and pre.get("decision") == "ask" and "ctem-ledger.py accept-gap" in (pre.get("command") or "")
                 and L.bound_to(c, service_key, hid)):
             if best is None or c["idx"] > best[1]:
                 best = (tid, c["idx"])
@@ -211,7 +210,7 @@ def cmd_accept_gap(a, path, doc):
     key = row["serviceKey"] if row else a.service_key
     if not key:
         raise Fail("--service-key is required when the row does not exist yet")
-    tid = pending_gap_call(key, hid)
+    tid = pending_gap_call(key, hid, L.consent_ids_used(new, hid))
     if not tid:
         raise Fail("no recorded user approval for this accept-gap call; the hook must have asked the user and recorded the approval")
     ref = {"kind": "accepted-gap", "id": tid}
@@ -258,7 +257,7 @@ def cmd_render(a, path, doc):
     print("| Hyp ID | Service Key | Observation | Hypothesis | Status | Reason | Evidence | Carried From |")
     print("|--------|-------------|-------------|------------|--------|--------|----------|--------------|")
     for r in doc["rows"]:
-        ev = ", ".join([x for x in [r.get("sourceRef")] + r.get("evidenceRefs", []) if x])
+        ev = ", ".join(dict.fromkeys(x for x in [r.get("sourceRef")] + r.get("evidenceRefs", []) if x))
         extra = " (%s)" % r["exposureId"] if r.get("exposureId") else ""
         print("| %s |" % " | ".join(_cell(x) for x in (r["id"], r["serviceKey"], r["observation"], r["hypothesis"], r["status"],
                                                         (r.get("reason") or "") + extra, ev, r.get("carriedFrom") or "")))
