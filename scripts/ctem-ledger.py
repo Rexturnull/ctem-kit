@@ -35,6 +35,9 @@ class Fail(Exception):
     pass
 
 
+PENDING_GAP_IDS = set()
+
+
 def ctx():
     lock = None
     try:
@@ -42,7 +45,7 @@ def ctx():
         lock = Scope.load()
     except Exception:  # noqa: BLE001
         pass
-    return L.Context(root=ROOT, lock=lock, state_text=state_text())
+    return L.Context(root=ROOT, lock=lock, state_text=state_text(), pending_gap_ids=PENDING_GAP_IDS)
 
 
 def state_text():
@@ -214,6 +217,7 @@ def cmd_accept_gap(a, path, doc):
     if not tid:
         raise Fail("no recorded user approval for this accept-gap call; the hook must have asked the user and recorded the approval")
     ref = {"kind": "accepted-gap", "id": tid}
+    PENDING_GAP_IDS.add(tid)
     if row is None:
         row = {"id": hid, "serviceKey": key, "observation": "No scan coverage was obtained for this service this session",
                "hypothesis": "Unknown: no observation is available to form a hypothesis", "sourceRef": None, "status": "untested", "carriedFrom": None}

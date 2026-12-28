@@ -100,6 +100,43 @@ class Archive(CliCase):
         self.cli("check")
 
 
+class Consent(CliCase):
+    T0 = 1700000000000
+
+    def log(self, **rec):
+        with open(os.path.join(self.env["CTEM_RUN_DIR"], "telemetry.jsonl"), "a") as f:
+            f.write(json.dumps(rec) + "\n")
+
+    def ask(self, tid, command, level, at=0):
+        self.log(event="pre_decision", toolCallId=tid, decision="ask", level=level, command=command, epochMs=self.T0 + at)
+
+    def test_accept_gap_walks_pre_cli_post(self):
+        self.start()
+        gap = "10.0.0.5:8081/tcp"
+        self.cli("scope", "--key", gap)
+        self.ask("tc-gap-1", "python3 scripts/ctem-ledger.py accept-gap --service-key %s --reason window closed" % gap, 3)
+        self.cli("accept-gap", "--service-key", gap, "--reason", "Engagement window closed before the scan")
+        self.assertEqual(self.doc()["rows"][-1]["consentRef"], {"kind": "accepted-gap", "id": "tc-gap-1"})
+        self.assertIn("consent_ref", self.cli("check", ok=False).stdout)
+        self.log(event="post", toolCallId="tc-gap-1", exitCode=0, epochMs=self.T0 + 1000)
+        self.cli("check")
+
+    def test_accept_gap_is_rejected_when_the_post_failed(self):
+        self.start()
+        gap = "10.0.0.5:8081/tcp"
+        self.cli("scope", "--key", gap)
+        self.ask("tc-gap-1", "python3 scripts/ctem-ledger.py accept-gap --service-key %s --reason window closed" % gap, 3)
+        self.cli("accept-gap", "--service-key", gap, "--reason", "Engagement window closed before the scan")
+        self.log(event="post", toolCallId="tc-gap-1", exitCode=1, epochMs=self.T0 + 1000)
+        self.assertIn("consent_ref", self.cli("check", ok=False).stdout)
+
+    def test_accept_gap_without_an_ask_is_refused(self):
+        self.start()
+        gap = "10.0.0.5:8081/tcp"
+        self.cli("scope", "--key", gap)
+        self.cli("accept-gap", "--service-key", gap, "--reason", "No approval was ever asked", ok=False)
+
+
 class Minor(CliCase):
     def test_status_cannot_go_back_to_untested(self):
         self.start()

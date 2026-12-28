@@ -230,12 +230,15 @@ def is_filler(text, service_key=None):
 # ---------------------------------------------------------------- context (files, telemetry, scope lock)
 
 class Context(object):
-    def __init__(self, root=None, events=None, lock=None, head=None, state_text=None):
+    def __init__(self, root=None, events=None, lock=None, head=None, state_text=None, pending_gap_ids=()):
         self.root = Path(root) if root else repo_root()
         self._events = events
         self.lock = lock
         self.head = head
         self.state_text = state_text
+        # toolCallIds of accept-gap calls that are running right now (asked and approved, no post yet): accepted provisionally.
+        # The post-write and stop validations run without this set and reject the gap when the post never came or failed.
+        self.pending_gap_ids = set(pending_gap_ids)
         self._lines = {}
 
     @property
@@ -369,7 +372,9 @@ def _consent_problem(ctx, ref, service_key, hyp_id, calls):
     call = calls.get(ref["id"])
     if not call or not call.get("pre"):
         return "consent event %s was not recorded by the hook telemetry" % ref["id"]
-    if ref["kind"] not in event_kinds(call):
+    pending = (ref["kind"] == "accepted-gap" and ref["id"] in ctx.pending_gap_ids and not call.get("post")
+               and call["pre"].get("decision") == "ask" and "ctem-ledger.py accept-gap" in (call["pre"].get("command") or ""))
+    if ref["kind"] not in event_kinds(call) and not pending:
         return "event %s is not a recorded '%s' decision" % (ref["id"], ref["kind"])
     if not bound_to(call, service_key, hyp_id):
         return "event %s is not bound to %s (its command must name the service host and port%s)" % (
