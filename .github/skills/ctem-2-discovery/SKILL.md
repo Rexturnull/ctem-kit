@@ -132,7 +132,7 @@ Present the unexpected services and ask:
 >
 > | Port | Service | Version |
 > |------|---------|---------|
-> | 3306 | MySQL | 8.0.30 |
+> | 3306 | ExampleDB | 1.0 |
 >
 > *How would you like to handle each one?*
 > 1. **Include** — add to this Discovery assessment (I'll scan it for exposures)
@@ -346,7 +346,7 @@ Write the summary into `ctem-state.md` under `## Phase Summaries` as `### Discov
 |---|------|----------|---------|---------|------------|----------|
 | 1 | 22   | TCP      | SSH     | OpenSSH 8.9 | open | Yes |
 | 2 | 80   | TCP      | HTTP    | Apache 2.4.52 | open | Yes |
-| 3 | 3306 | TCP      | MySQL   | 8.0.30 | open | User-added |
+| 3 | 3306 | TCP      | ExampleDB | 1.0 | open | User-added |
 | 4 | 443  | TCP      | (none — port not open) | N/A | filtered | Yes |
 
 *(The Protocol column here displays in whatever case the scan tool reports, e.g. `TCP`. The ledger's Service Key is always lowercase, e.g. `host:22/tcp`, regardless of this table's display casing. The **Port State** column is one of `open`, `closed`, `filtered`, or `not-probed` — see Step 1 below; this is what lets a scoped service that is not open still satisfy the Scoping/Discovery coverage cross-check without being misclassified as an unlisted coverage gap.)*

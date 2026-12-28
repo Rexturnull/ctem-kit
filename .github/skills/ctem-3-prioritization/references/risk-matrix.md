@@ -157,7 +157,7 @@ Use this mapping to determine which confirmed controls are relevant to each expo
 | HTTP / HTTPS related | CC-02 (WAF), CC-04 (ACL) |
 | HTTP / HTTPS — information-disclosure or misconfiguration (cleartext) | CC-06 (TLS) — only relevant when the exposure involves data interception or cleartext transmission, not for application-layer vulnerabilities like path traversal or XSS |
 | SSH related | CC-04 (ACL), CC-05 (MFA) |
-| Database services (MySQL, PostgreSQL, etc.) | CC-01 (Segmentation), CC-04 (ACL) |
+| Database services | CC-01 (Segmentation), CC-04 (ACL) |
 | Other TCP/UDP services | CC-01 (Segmentation), CC-03 (IDS/IPS), CC-04 (ACL) |
 | Host-level (any exposure) | CC-01 (Segmentation), CC-03 (IDS/IPS), CC-07 (EDR) |
 
