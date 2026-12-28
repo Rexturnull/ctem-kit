@@ -1,12 +1,7 @@
-# ── Thesis / Paper (not for public repo) ──────────────────────────
+# ── Local-only working folders (never part of the framework) ─────
 Paper/
-
-# ── Experiment data (not for public repo) ─────────────────────────
+runs/
 experiments*/
-new_experiment/*
-# The v1.3 pre-registration material is tracked; run data and the old experiment stay local
-!new_experiment/v13/
-new_experiment/v13/runs/
 
 # ── Skill generation prompts (internal only) ──────────────────────
 GenSkillPrompt/
