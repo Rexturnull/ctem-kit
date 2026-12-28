@@ -111,10 +111,10 @@ When the user provides JSONL output (from `nuclei -jsonl`), each line is a JSON 
   "template-id": "cve-yyyy-nnnnn",
   "template-path": "/path/to/templates/cves/YYYY/CVE-YYYY-NNNNN.yaml",
   "info": {
-    "name": "Apache HTTP Server 2.4.49 - Path Traversal",
+    "name": "ExampleCorp WebSvc 1.2 - Path Handling Flaw",
     "author": ["pdteam"],
-    "tags": ["cve", "cve2021", "lfi", "apache", "misconfig"],
-    "description": "A flaw was found in a change made to path normalization in Apache HTTP Server 2.4.49...",
+    "tags": ["cve", "lfi", "misconfig"],
+    "description": "A flaw was found in path normalization in ExampleCorp WebSvc 1.2...",
     "severity": "high",
     "classification": {
       "cvss-metrics": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
@@ -124,7 +124,7 @@ When the user provides JSONL output (from `nuclei -jsonl`), each line is a JSON 
     },
     "reference": [
       "https://nvd.nist.gov/vuln/detail/CVE-YYYY-NNNNN",
-      "https://httpd.apache.org/security/vulnerabilities_24.html"
+      "https://vendor.example/security/advisories"
     ]
   },
   "type": "http",

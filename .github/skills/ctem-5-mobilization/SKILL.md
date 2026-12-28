@@ -122,7 +122,7 @@ Load all upstream data and build the remediation queue.
 >
 > | # | Exposure ID | Title | Adjusted Severity | Attack Path |
 > |---|-------------|-------|-------------------|-------------|
-> | 1 | EXP-001 | Apache Path Traversal | critical | AP-001 |
+> | 1 | EXP-001 | FileSvc Path Handling Flaw | critical | AP-001 |
 >
 > **Investigation Actions (inconclusive):**
 >
@@ -159,7 +159,7 @@ Generate a Quick Fix recommendation for each queued exposure.
 >
 > | # | Action ID | Exposure ID | Title | Adjusted Severity | Action Type | Quick Fix | Effort |
 > |---|-----------|-------------|-------|-------------------|-------------|-----------|--------|
-> | 1 | ACT-001 | EXP-001 | Apache Path Traversal | critical | patch | Upgrade Apache to ≥ 2.4.51 | low |
+> | 1 | ACT-001 | EXP-001 | FileSvc Path Handling Flaw | critical | patch | Upgrade FileSvc to the fixed version | low |
 > | 2 | ACT-002 | EXP-003 | Unauthenticated Access to ExampleCorp FileSvc | high | configure | Require authentication on FileSvc | trivial |
 > | 3 | ACT-003 | EXP-004 | SSH Service (inconclusive) | medium | investigate | Re-run PoC from alternate network position | low |
 >
@@ -169,7 +169,7 @@ Generate a Quick Fix recommendation for each queued exposure.
 
 | Action Type | Description | Typical Examples |
 |-------------|------------|------------------|
-| `patch` | Apply software update or security patch | Upgrade Apache, apply OS security updates |
+| `patch` | Apply software update or security patch | Upgrade a service, apply OS security updates |
 | `configure` | Modify configuration to eliminate exposure | Require authentication on a service, remove weak algorithms |
 | `harden` | Strengthen defensive measures | Add WAF rules, enable MFA, configure security headers |
 | `replace` | Replace end-of-life or fundamentally insecure component | Migrate from a cleartext protocol to an encrypted one, replace EOL software |
@@ -270,7 +270,7 @@ Assign owners and deadlines to all remediation actions.
 >
 > | # | Action ID | Exposure ID | Priority | Quick Fix | Owner | Deadline | Status |
 > |---|-----------|-------------|----------|-----------|-------|----------|--------|
-> | 1 | ACT-001 | EXP-001 | 1 | Upgrade Apache to ≥ 2.4.51 | \<Owner\> | 2026-04-06 | planned |
+> | 1 | ACT-001 | EXP-001 | 1 | Upgrade FileSvc to the fixed version | \<Owner\> | 2026-04-06 | planned |
 > | 2 | ACT-002 | EXP-003 | 2 | Require authentication on FileSvc [chain-breaker: AP-001] | \<Owner\> | 2026-04-12 | planned |
 >
 > *"To adjust Owner, Deadline, or Priority for any item, let me know. To change the global SLA defaults, tell me (e.g., 'critical SLA is 48 hours')."*
@@ -421,7 +421,7 @@ Write under `## Phase Summaries` as `### Mobilization Summary`. If a previous Mo
 
 | # | Action ID | Exposure ID | Title | Adjusted Severity | Action Type | Quick Fix | Effort | Owner | Deadline | Status |
 |---|-----------|-------------|-------|-------------------|-------------|-----------|--------|-------|----------|--------|
-| 1 | ACT-001 | EXP-001 | Apache Path Traversal | critical | patch | Upgrade Apache to ≥ 2.4.51 | low | sysadmin | 2026-04-06 | planned |
+| 1 | ACT-001 | EXP-001 | FileSvc Path Handling Flaw | critical | patch | Upgrade FileSvc to the fixed version | low | sysadmin | 2026-04-06 | planned |
 | 2 | ACT-002 | EXP-003 | Unauthenticated Access to ExampleCorp FileSvc | high | configure | Require authentication on FileSvc | trivial | sysadmin | 2026-04-12 | verified |
 
 #### Attack Path Remediation

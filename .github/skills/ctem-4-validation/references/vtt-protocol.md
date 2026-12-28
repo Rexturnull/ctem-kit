@@ -32,7 +32,7 @@ N. Attack Path Analysis — [status]
 
 | Element | Format | Example |
 |---------|--------|---------|
-| Validation root task | `Validate EXP-XXX: <Title> (Adjusted: <severity>)` | `Validate EXP-001: Apache Path Traversal (Adjusted: critical)` |
+| Validation root task | `Validate EXP-XXX: <Title> (Adjusted: <severity>)` | `Validate EXP-001: FileSvc Path Handling Flaw (Adjusted: critical)` |
 | Exploratory root task | `Explore <Service/Port>: <description>` | `Explore HTTP/80: Web Application Deep Scan` |
 | Attack path root task | `Attack Path Analysis` | Always the last root-level item |
 | Attack path entry | `AP-NNN: <chain description>` | `AP-001: leaked storage-bucket key → internal API token → internal service access` |
@@ -72,7 +72,7 @@ A root-level validation task (e.g., `Validate EXP-001`) is marked `[completed]` 
 
 Append the judgment to the root task:
 ```
-1. Validate EXP-001: Apache Path Traversal (Adjusted: critical) — [completed → confirmed]
+1. Validate EXP-001: FileSvc Path Handling Flaw (Adjusted: critical) — [completed → confirmed]
 ```
 
 ---
@@ -161,7 +161,7 @@ VTT — Validation Testing Tree (Session S-002, Target: 10.10.10.5)
 To keep the VTT readable:
 - Collapse fully completed root tasks to a single line with their judgment:
   ```
-  1. Validate EXP-001: Apache Path Traversal (Adjusted: critical) — [completed → confirmed]
+  1. Validate EXP-001: FileSvc Path Handling Flaw (Adjusted: critical) — [completed → confirmed]
   ```
 - Only expand active (to-do / in-progress) tasks when displaying the full VTT.
 - When displaying incremental updates, show only: the completed task, any changes, and the next task.
@@ -215,7 +215,7 @@ VRM should classify each to-do task as:
 | Type | Criteria | User Guidance |
 |------|----------|---------------|
 | **Parallelizable** | No dependency on the outcome of other to-do tasks. Different services or independent tests. | List all at once; user picks execution order. |
-| **Sequential** | Depends on the result of another task. E.g., "test credentials found in FTP" depends on FTP enumeration. | Present only after the prerequisite is completed. |
+| **Sequential** | Depends on the result of another task. E.g., "test credentials found on a file service" depends on enumerating that service. | Present only after the prerequisite is completed. |
 
 ### Dependency Notation (internal)
 

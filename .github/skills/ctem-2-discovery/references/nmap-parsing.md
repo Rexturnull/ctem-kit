@@ -82,14 +82,14 @@ PORT   STATE SERVICE
 80/tcp open  http
 | http-vuln-example:
 |   VULNERABLE:
-|   Path Traversal in Apache HTTP Server 2.4.49/2.4.50
+|   Path Handling Flaw in ExampleCorp WebSvc 1.2
 |     State: VULNERABLE
 |     IDs:  CVE:CVE-YYYY-NNNNN
 |       A flaw was found in a change made to path normalization...
 |     Disclosure date: 2021-10-05
 |     References:
 |       https://nvd.nist.gov/vuln/detail/CVE-YYYY-NNNNN
-|_      https://httpd.apache.org/security/vulnerabilities_24.html
+|_      https://vendor.example/security/advisories
 ```
 
 ### Extraction Rules for Vulnerability Findings
@@ -100,7 +100,7 @@ PORT   STATE SERVICE
 | **Script Name** | Line starting with `\|` followed by script name and colon (e.g., `http-vuln-example`) |
 | **Vulnerable Status** | Look for `State: VULNERABLE` — only extract if state is VULNERABLE |
 | **CVE** | Line containing `CVE:` followed by the identifier (e.g., `CVE-YYYY-NNNNN`) |
-| **Title** | The descriptive line after `VULNERABLE:` (e.g., "Path Traversal in Apache HTTP Server 2.4.49/2.4.50") |
+| **Title** | The descriptive line after `VULNERABLE:` (e.g., "Path Handling Flaw in ExampleCorp WebSvc 1.2") |
 | **Disclosure Date** | Line starting with `Disclosure date:` |
 | **References** | URLs listed under `References:` |
 
@@ -166,7 +166,7 @@ Process XML when the user provides a `.xml` file path. XML is more reliable for 
       <script id="http-vuln-example" output="VULNERABLE:...">
         <table key="CVE-YYYY-NNNNN">
           <elem key="state">VULNERABLE</elem>
-          <elem key="title">Path Traversal in Apache HTTP Server</elem>
+          <elem key="title">Path Handling Flaw in ExampleCorp WebSvc</elem>
         </table>
       </script>
     </port>

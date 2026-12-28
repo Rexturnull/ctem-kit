@@ -197,7 +197,7 @@ Parse vulnerability scan output and classify each finding.
 | `vulnerability` | Known CVE or exploitable weakness with a documented attack vector | CVE-YYYY-NNNNN, CVE-2024-XXXX |
 | `misconfiguration` | Insecure configuration that deviates from security best practices | SSH weak ciphers, default credentials, permissive CORS |
 | `information-disclosure` | Sensitive information exposed to unauthorized parties | Version banners, directory listing, stack traces in errors |
-| `outdated-software` | Software version known to be outdated (even without a specific CVE) | Apache 2.4.49 when 2.4.62 is current |
+| `outdated-software` | Software version known to be outdated (even without a specific CVE) | ExampleCorp WebSvc 1.2 when 1.4 is current |
 
 **`outdated-software` Classification Protocol:**
 

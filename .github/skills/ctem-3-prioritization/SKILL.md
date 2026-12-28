@@ -307,7 +307,7 @@ Write under `## Phase Summaries` as `### Prioritization Summary`. If a previous 
 
 | Priority | Exposure ID | Title | Raw Severity | Adjusted Severity | Exploitability | Controls Applied | Rationale | Business Justification |
 |----------|-------------|-------|-------------|-------------------|----------------|-----------------|-----------|----------------------|
-| 1 | EXP-001 | Apache Path Traversal | high | critical | confirmed-in-wild (+1) | None (0) | Base=critical, net +1→capped critical | Impacts Confidentiality — this service hosts customer data and is internet-facing; prioritized over EXP-002 as no compensating controls |
+| 1 | EXP-001 | FileSvc Path Handling Flaw | high | critical | confirmed-in-wild (+1) | None (0) | Base=critical, net +1→capped critical | Impacts Confidentiality — this service hosts customer data and is internet-facing; prioritized over EXP-002 as no compensating controls |
 | 2 | EXP-002 | SSH Weak Ciphers | medium | low | theoretical (-1) | ACL (-1) | Base=medium, net -1 (capped) | Impacts Confidentiality — but ACL restricts access sources, limiting actual business impact |
 
 #### Risk Changes (Cross-Session)
