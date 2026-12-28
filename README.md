@@ -2,7 +2,7 @@
 
 A prompt-engineering-only toolkit that automates the **Gartner CTEM (Continuous Threat Exposure Management)** five-phase workflow using AI skills and prompts in GitHub Copilot.
 
-**Zero code. Pure Markdown. Fully AI-driven.**
+**Markdown-first and AI-driven; an optional Python guard layer adds scope locking and consent control.**
 
 ## What is CTEM?
 
@@ -79,6 +79,22 @@ If you stopped mid-session:
 | Override recommendation | `/ctem-flow Skip to Mobilization` |
 | Session summary | `/ctem-flow Summary` |
 
+## Guarded mode (optional): Copilot CLI with hooks
+
+For unattended-style sessions in GitHub Copilot CLI the kit ships a guard layer: command classification, a locked target scope,
+consent text for every scan or attack command, and telemetry. It never approves anything for you: every scan or attack command
+still needs your own consent key, and the launcher refuses `--allow-all`, `--yolo` and `-p`.
+
+```bash
+scripts/ctem-scope-lock.py --target <ip-or-cidr> --ports <list>   # lock the scope you are authorised to test
+scripts/ctem-copilot.sh                                           # guarded Copilot CLI session
+python3 tests/hooks/test_fault_injection.py                       # guard test suite (synthetic payloads, no network)
+```
+
+Setup (Python 3.9+, Copilot CLI, nmap/nuclei): [docs/kali-setup.md](docs/kali-setup.md). Hook internals: [.ctem/hooks/README.md](.ctem/hooks/README.md).
+The kit contains no target and no answer key. To evaluate sessions against your own target and ground truth, see
+[docs/own-target-and-ground-truth.md](docs/own-target-and-ground-truth.md).
+
 ## Project Structure
 
 ```
@@ -95,6 +111,10 @@ ctem-kit/
 │       ├── ctem-3-prioritization/SKILL.md # Phase 3: Prioritization
 │       ├── ctem-4-validation/SKILL.md     # Phase 4: Validation
 │       └── ctem-5-mobilization/SKILL.md   # Phase 5: Mobilization
+├── .ctem/                               # Guard layer: hooks, rules, ledger schema
+├── scripts/                             # Guarded launcher, scope lock, ledger helper
+├── docs/                                # Setup and evaluation guides
+├── tests/hooks/                         # Guard test suite
 ├── reports/
 │   ├── README.md                        # Reports directory guide
 │   ├── sessions/

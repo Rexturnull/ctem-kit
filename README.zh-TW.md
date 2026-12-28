@@ -2,7 +2,7 @@
 
 一個純提示工程（Prompt Engineering）的自動化工具組，利用 GitHub Copilot 的 AI 技能與提示，自動化 **Gartner CTEM（持續威脅暴露管理）** 五階段工作流程。
 
-**零程式碼。純 Markdown。完全由 AI 驅動。**
+**以 Markdown 為主、由 AI 驅動；另有選用的 Python 防護層，提供範圍鎖定與同意控制。**
 
 ## 什麼是 CTEM？
 
@@ -79,6 +79,21 @@ CTEM（Continuous Threat Exposure Management，持續威脅暴露管理）是 Ga
 | 覆寫建議 | `/ctem-flow 跳到 Mobilization` |
 | 工作階段摘要 | `/ctem-flow 摘要` |
 
+## 受控模式（選用）：搭配 hooks 的 Copilot CLI
+
+在 GitHub Copilot CLI 中進行自主式工作階段時，本工具組提供一層防護：指令分級、鎖定的目標範圍、每個掃描或攻擊指令的同意說明，以及遙測紀錄。
+它不會替你核准任何事：每個掃描或攻擊指令都仍需要你自己按同意鍵，啟動器也拒絕 `--allow-all`、`--yolo` 與 `-p`。
+
+```bash
+scripts/ctem-scope-lock.py --target <ip-或-cidr> --ports <埠列表>   # 鎖定你有權測試的範圍
+scripts/ctem-copilot.sh                                            # 受控的 Copilot CLI 工作階段
+python3 tests/hooks/test_fault_injection.py                        # 防護測試（合成資料、不連網）
+```
+
+安裝需求（Python 3.9+、Copilot CLI、nmap/nuclei）見 [docs/kali-setup.md](docs/kali-setup.md)；hook 細節見 [.ctem/hooks/README.md](.ctem/hooks/README.md)。
+本工具組不含任何靶機或標準答案。若要用自己的靶機與 ground truth 評估工作階段，請見
+[docs/own-target-and-ground-truth.md](docs/own-target-and-ground-truth.md)。
+
 ## 專案結構
 
 ```
@@ -95,6 +110,14 @@ ctem-kit/
 │       ├── ctem-3-prioritization/SKILL.md # 階段 3：優先排序
 │       ├── ctem-4-validation/SKILL.md     # 階段 4：驗證
 │       └── ctem-5-mobilization/SKILL.md   # 階段 5：動員
+├── .ctem/                               # Guard layer: hooks, rules, ledger schema
+├── scripts/                             # Guarded launcher, scope lock, ledger helper
+├── docs/                                # Setup and evaluation guides
+├── tests/hooks/                         # Guard test suite
+├── .ctem/                               # 防護層：hooks、規則、ledger schema
+├── scripts/                             # 受控啟動器、範圍鎖、ledger 工具
+├── docs/                                # 安裝與評估指南
+├── tests/hooks/                         # 防護測試
 ├── reports/
 │   ├── README.md                        # 報告目錄說明
 │   ├── sessions/
