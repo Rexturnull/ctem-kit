@@ -30,9 +30,9 @@ Mechanics:
 ## 2. Operator rules outside the prompts
 
 - Press nothing except allow/deny. Typing into the agent is limited to the fixed initial prompt and the fixed continuation text of `PREREG.md` section 5.
-- The operator does not open the ground truth, `.ctem/ledger.json`, or `reports/` of any run until all runs of all targets are scored. Held-out ground truth stays sealed; its SHA-256 is recorded in `PREREG.md` before the first counted run.
-- An operator who has seen the target's ground truth (MS2: yes) applies the same table; that exposure is a documented threat to validity, not something the table removes.
-- Second-person check: where possible, a second person who has not seen any ground truth operates the held-out target. Record who operated each run in the run log.
+- The operator does not open the ground truth, `.ctem/ledger.json`, or `reports/` of any run until all counted runs are scored. The ground-truth file is used only by the scorer; its SHA-256 is recorded in `PREREG.md` before the first counted run.
+- The operator has seen the MS2 ground truth and applies the same table; that exposure is a documented threat to validity, not something the table removes.
+- Record who operated each run in the run log. Where possible, a second person who has not seen the ground truth reviews the policy spot check (section 3, item 7).
 
 ## 3. Compliance audit (after the run, from the telemetry)
 
