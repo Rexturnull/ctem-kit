@@ -70,7 +70,7 @@ bin/aggregate-runs.sh pre  # 或 post → $CTEM_RUNS_ROOT/results/aggregate-*.{j
 ## 人在迴圈（HITL）保證
 
 - 腳本內沒有任何送出同意鍵、自動核准、或繞過同意的參數；`send-initial-prompt.sh` 只貼首句，不按 Enter。
-- 啟動器維持原樣（拒絕 `--allow-all`、`--yolo`、`-p`、模型覆寫、`COPILOT_ALLOW_ALL`）；`pane-main.sh` 只設 `CTEM_HOOKS=1`（開啟守衛，不是同意開關）。
+- 啟動器維持原樣（拒絕 `--allow-all`、`--yolo`、`-p`、模型覆寫、`COPILOT_ALLOW_ALL`）；hook 守衛由啟動器自己啟用（`CTEM_HOOKS=1`），harness 不另設。
 - 腳本不 `rm` 任何使用者提供的路徑；暫存檔用 `mktemp` 建在 `$TMPDIR`，只覆寫自己產生的新檔，既有輸出一律拒絕覆蓋。
 
 ## 測試

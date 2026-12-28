@@ -23,9 +23,7 @@ echo "Fixed initial prompt: $RUN_DIR/meta/initial-prompt.txt (bin/send-initial-p
 echo
 
 # The launcher refuses --allow-all, --yolo, -p, model overrides and COPILOT_ALLOW_ALL; nothing is added here.
-# CTEM_HOOKS=1 switches the hook guard ON (the launcher header says it sets it, but at this commit it does not; its own
-# preflight fails without it). It is not a consent switch.
-CTEM_HOOKS=1 scripts/ctem-copilot.sh
+scripts/ctem-copilot.sh
 RC=$?
 printf '%s\n' "$RC" >"$RUN_DIR/meta/copilot-exit.txt"
 echo
