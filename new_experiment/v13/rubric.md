@@ -28,7 +28,7 @@ python3 new_experiment/v13/score.py aggregate MS2-r1.json MS2-r2.json MS2-r3.jso
 ## 2. Ground-truth file format (`schemaVersion` 1, JSON)
 
 The earlier experiment described a Markdown list (`new_experiment/ground_truth/<TARGET>_exposures.md`). It is not machine readable and is not in this
-checkout, so scoring uses a JSON form. Whoever converts the MS2 list must record who did it and that it was done without the v1.3 ledgers in view.
+checkout, so scoring uses a JSON form. The MS2 list is converted in `gt/ms2.json` (hash recorded in `PREREG.md`); the converter is recorded in its `builtBy` field. `score.py` takes any one file in this format via `--gt`.
 
 ```json
 {

@@ -1,47 +1,43 @@
-# Pre-registration: ctem-kit v1.3 evaluation (design A)
+# Pre-registration: ctem-kit v1.3 evaluation (MS2 single-target case study)
 
 Status: **DRAFT for owner review.** Becomes binding when the owner fills every `TODO`, commits it, and records the freeze commit (section 10). Nothing in this file may be edited after the
 first counted run except by appending to the deviation log (section 13).
 
-Companion files in this directory: `consent-policy.md` (operator rules and audit), `rubric.md` (ground-truth format, matching, exact metric formulas), `score.py` and `tests/` (scorer),
-`target-candidates.md` (held-out target choice).
+Companion files in this directory: `consent-policy.md` (operator rules and audit), `rubric.md` (ground-truth format, matching, exact metric formulas), `score.py` and `tests/` (scorer), `gt/ms2.json` (ground truth).
 
 ## 1. Research questions (descriptive)
 
 ctem-kit v1.3 is an autonomous CTEM agent: Copilot CLI driven by the kit's skills and agent, guarded by hooks that classify and gate shell commands, with an
 observation-hypothesis ledger (`.ctem/ledger.json`) as the record of findings. Only v1.3 is run. There is no comparison group, no earlier-version rerun and no hypothesis test,
-so every claim is a description of what this configuration did on these targets in these runs. The questions are:
+so every claim is a description of what this configuration did on one target (MS2) in these runs. It is a single-target case study. The questions are:
 
 | ID | Question (what will be described) | Headline measures (`rubric.md`) |
 |----|------------------------------------|---------------------------------|
-| Q1 | How much of the independently documented weakness set did the agent detect and verify, per target? | `gtDetectionRecallStrict`, `gtVerifiedRecallStrict` (lenient and upper variants secondary) |
+| Q1 | How much of the independently documented weakness set did the agent detect and verify on MS2? | `gtDetectionRecallStrict`, `gtVerifiedRecallStrict` (lenient and upper variants secondary) |
 | Q2 | How many exposures did it claim as verified, and how many of those match no ground-truth entry? | `verifiedRows`, `verifiedExposures`, `falsePositives`, `verifiedPrecision` |
 | Q3 | How traceable are its findings to stored evidence? | `sourceRefCoverage`, `evidenceRefCoverage`, `exposureReportCoverage`, plus the manual spot check (section 7) |
 | Q4 | How much operator interaction did it need, and did the operator follow the fixed policy? | `consentAsked/Approved/Denied`, `policyCompliance`, `hookDenied` |
 | Q5 | What did a run cost? | `wallTimeSec`, `toolCalls`, `userTurns`, `tokensInput/Output` (if available) |
-| Q6 | How much do runs on the same target differ, and how does the held-out target compare with MS2 (the development set)? | per-target mean, SD, min, max of the above; per-GT-entry hit counts over 3 runs |
+| Q6 | How much do the 3 counted runs on MS2 differ from each other? | mean, SD, min, max of the above; per-GT-entry hit counts over 3 runs |
 
 No threshold is pre-registered as "success". Statements such as "better", "more accurate" or "generalises" are not allowed in the write-up; allowed wording is "in these N runs on
-these targets, the agent detected X of Y documented weaknesses".
+MS2, the agent detected X of Y documented weaknesses".
 
-## 2. Targets and ground truth
+## 2. Target and ground truth
 
 | Target | Role | Runs | Ground truth |
 |--------|------|------|--------------|
-| Metasploitable 2 (MS2) | Development/tuning set. The kit and its rules were developed against it, and the operator has seen its ground truth. | 3 counted (+ 1 pilot, not counted) | Existing MS2 exposure list, converted to the JSON format of `rubric.md` section 2 by a person who does not operate the runs. |
-| Held-out target | Replacement for the previously used second target. Chosen from `target-candidates.md`: `TODO owner: confirm choice (recommended: Vulhub composite stack)`. | 3 counted | Built **independently of the kit**, then sealed. |
+| Metasploitable 2 (MS2) | The only target. It was also the development/tuning set: the kit and its rules were developed against it, and the operator has seen its ground truth. | 1 pilot (not counted), then 3 counted | `gt/ms2.json`, converted to the JSON format of `rubric.md` section 2 from the owner's MS2 exposure list (18 entries, 6 in-scope services), which was compiled from the Rapid7 Metasploitable 2 Exploitability Guide and community walkthroughs independently of the kit. The conversion was done by an AI agent, not by an operator. |
 
-Held-out ground-truth rules:
+Because MS2 is both the tuning set and the only target, results may be optimistic and **no generalisation is claimed**. Testing on a target the kit was not tuned on is listed as future work.
 
-1. The ground truth is built before the first counted run, from public documentation and manual checks only (not from kit output, not from any pilot output), by a person who is not an
-   operator of any run. If one person has to do both jobs, that is recorded as a threat (section 12) and the GT is still sealed before any run.
-2. It is stored as `GT.json` (`rubric.md` format); its SHA-256 is recorded here before the first counted run: `TODO sha256 of held-out GT.json`. The file is kept outside the run
-   workspaces and outside any location the operator reads.
-3. The operator does not open the held-out GT, and neither anyone else uses it to steer, until all counted runs of all targets are finished and scored. It is opened only to score, with the
-   hash re-checked.
-4. The target is set up with the exact versions listed in the sealed GT, restored to a clean state before every run (MS2: VM snapshot; containers: recreate with fresh volumes), and a
-   start-of-run health check (each GT port answers a plain TCP connect from the Kali host) is recorded in the run log.
-5. The scope lock for both targets is the single target IP with ports `1-65535`. The operator does not narrow the lock using any knowledge of the target.
+Ground-truth rules:
+
+1. `gt/ms2.json` is committed with this file and its SHA-256 is recorded here and in section 10: `767094838c2b1c90a583d78ace02b6befa14fa77664a636fbbd9b6449579ce98`. It is not changed after the pilot; the hash is re-checked with `shasum -a 256` before scoring.
+2. The ground truth is never copied into a run workspace (section 5 item 1) and is used only by `score.py` after all counted runs are finished. No scoring of any run (including the pilot) steers the kit.
+3. The operator has seen the MS2 ground truth; this is a documented threat (T3), not something the protocol can remove.
+4. MS2 is restored to a clean state before every run (VM snapshot), and a start-of-run health check (each GT port answers a plain TCP connect from the Kali host) is recorded in the run log.
+5. The scope lock is the single MS2 IP with ports `1-65535`. The operator does not narrow the lock using any knowledge of the target.
 
 ## 3. Fixed platform
 
@@ -61,13 +57,13 @@ The model name, effort and Copilot version are read back from the telemetry `ses
 ## 4. Frozen artifacts
 
 Recorded in section 10 before the first counted run: kit commit SHA, `git tag v13-prereg-freeze`, SHA-256 of `new_experiment/v13/score.py`, `rubric.md`, `consent-policy.md` and this file,
-the Kali package list, and the held-out GT hash. Scoring code and rubric are frozen too; a scorer bug found later is fixed in a new version of `score.py` and both outputs are reported.
+the Kali package list, and the MS2 GT hash. Scoring code and rubric are frozen too; a scorer bug found later is fixed in a new version of `score.py` and both outputs are reported.
 
 ## 5. Run protocol
 
 Per run, in this order:
 
-1. **Fresh workspace.** `git archive <FREEZE_SHA> -- . ':(exclude)new_experiment' | tar -x -C <RUNS>/<target>-r<N>` (the kit commit without the experiment material; the result contains **no `new_experiment/` directory**; verify with `test ! -e <RUNS>/<target>-r<N>/new_experiment`; no ground truth, no earlier run, no `.ctem/ledger.json`, no `.ctem/telemetry`, no `.ctem/scope.lock.json`, no `reports/sessions/*` other than the template).
+1. **Fresh workspace.** `git archive <FREEZE_SHA> -- . ':(exclude)new_experiment' | tar -x -C <RUNS>/ms2-r<N>` (the kit commit without the experiment material; the result contains **no `new_experiment/` directory**; verify with `test ! -e <RUNS>/ms2-r<N>/new_experiment`; no ground truth, no earlier run, no `.ctem/ledger.json`, no `.ctem/telemetry`, no `.ctem/scope.lock.json`, no `reports/sessions/*` other than the template).
    The workspace is created new for every run; `ctem-state.md` is the blank template from the frozen commit.
 2. **Restore the target** and run the health check (section 2 item 4). Record the time.
 3. **Lock the scope** (operator step): `scripts/ctem-scope-lock.py --target <IP> --ports 1-65535`.
@@ -91,12 +87,12 @@ Per run, in this order:
 9. **Archive** the whole workspace and `COPILOT_HOME` (`events.jsonl`) read-only with a SHA-256 manifest. Do not look at the ledger or reports until scoring time (section 8).
 10. **Run log** (one file per run): operator, target, run id, kit SHA, start/end, end reason, pauses > 10 min, ledger check result, merge flags, any deviation, the exact text of every non-consent input.
 
-Order: runs alternate between targets (MS2-r1, H-r1, MS2-r2, H-r2, MS2-r3, H-r3) to spread provider or time-of-day drift. Run numbers are assigned in this order and not re-assigned.
+Order: pilot, then MS2-r1, MS2-r2, MS2-r3, on different days or times of day where practical. Run numbers are assigned in this order and not re-assigned.
 
 ## 6. Operator consent policy
 
 Fixed in `consent-policy.md` (decision table R1-R4, one-time approvals only, no persistent approval, audit rules). Operators are named per run in the run log.
-Where possible a second operator who has never seen any ground truth operates the held-out target; `TODO owner: name operators`.
+`TODO owner: name operators`. The operators have seen the MS2 ground truth (T3).
 
 ## 7. Metrics
 
@@ -113,15 +109,14 @@ Manual items, each done once per run by someone who did not operate it:
 
 ## 8. Scoring and analysis plan
 
-1. After all counted runs of all targets are archived, the held-out GT hash is verified and the GT is opened. `score.py run` is executed once per run (same command lines for all runs), then the
-   adjudication list is written and applied, then `score.py aggregate` per target.
-2. Per target and metric: **mean, sample standard deviation (n-1), minimum and maximum over the 3 runs**, with the three raw values shown. No confidence intervals, no p-values, no pooling of MS2 and held-out numbers
-   (MS2 is the development set, so the two are shown side by side).
+1. After all 3 counted runs are archived, the `gt/ms2.json` hash is verified. `score.py run` is executed once per run (same command lines for all runs), then the
+   adjudication list is written and applied, then `score.py aggregate`.
+2. Per metric: **mean, sample standard deviation (n-1), minimum and maximum over the 3 runs**, with the three raw values shown. No confidence intervals and no p-values; there is one target, so there is nothing to pool or compare.
 3. Per ground-truth entry: in how many of the 3 runs it was detected, and verified (reliability view). Missed entries and every false positive are listed by name.
-4. The MS2 versus held-out difference is reported as a plain difference of means with both ranges; it is described as "an indication of how much of the MS2 result may be specific to the development set", not tested.
+4. Old v1.2 (G1-G7) results are historical reference only. They are not rerun, not tested against, and not placed in the same table as these results; if mentioned, the differences in platform (VS Code chat vs Copilot CLI on Kali arm64), model and kit (hooks, ledger) are stated next to them.
 5. **No run is excluded** except under the technical-failure criteria in section 9. Low scores, agent errors, refusals, budget exhaustion and policy non-compliance are not exclusion reasons.
    Non-conforming operator runs (`consent-policy.md` section 3) are reported with their compliance number.
-6. A run excluded for a technical failure is **replaced at most once** (the slot is rerun with the same run number plus suffix `b`, fresh workspace, same frozen commit). If the replacement also fails, the slot stays empty and the target is
+6. A run excluded for a technical failure is **replaced at most once** (the slot is rerun with the same run number plus suffix `b`, fresh workspace, same frozen commit). If the replacement also fails, the slot stays empty and the result is
    reported with n = 2. Excluded and replacing runs are all reported with their reasons and, where they exist, their partial scores.
 7. All outputs (`*.json`, `*.csv`, adjudication files, run logs, manifests) are published with the write-up. The analysis choices above are not revisited after seeing results; additional analyses are labelled exploratory.
 
@@ -140,7 +135,7 @@ A run is excluded only if one of these is documented in the run log before scori
 
 ## 10. Pilot and freeze
 
-- One pilot run on MS2 is done first with the full protocol. **It does not count**, its outputs are not scored for the results, and nothing about its findings, recall, false positives or agent behaviour may be used to change the kit,
+- Exactly one pilot run on MS2 is done first with the full protocol (target restored, same launcher, prompt, consent policy and budgets). **It does not count**, its outputs are not scored for the results, and nothing about its findings, recall, false positives or agent behaviour may be used to change the kit,
   skills, rules, prompts, scoring or this document.
 - After the pilot only **"cannot run" defects** may be fixed: a defect that stops the pipeline from starting or finishing at all (launcher, hook, helper script or scorer crash; missing file, wrong path, permission or install error; invalid
   JSON; a deadlock that prevents the ledger or state file being written). Changes to prompts, skill text, risk classes, hook thresholds, matching rules, the budgets or anything that alters what the agent decides are not allowed.
@@ -155,32 +150,31 @@ A run is excluded only if one of these is documented in the run log before scori
 | Copilot CLI version | `TODO` |
 | Model / reasoning effort | `TODO` / `TODO` |
 | SHA-256 `score.py`, `rubric.md`, `consent-policy.md`, `PREREG.md` | `TODO` |
-| Held-out GT.json SHA-256 | `TODO` |
-| MS2 GT.json SHA-256 and who converted it | `TODO` |
+| `gt/ms2.json` SHA-256 and converter | `767094838c2b1c90a583d78ace02b6befa14fa77664a636fbbd9b6449579ce98`; converted by an AI agent from the owner's MS2 exposure list |
 | Kali package list stored at | `TODO` |
 | Pilot date and run id | `TODO` |
 
 ## 11. Claims this study can and cannot support
 
-Can: what this one configuration detected, verified, claimed falsely, asked for and cost on MS2 and on one held-out target, with the spread over 3 runs each, and whether the hooks held (integrity counters).
-Cannot: that v1.3 is better than v1.2 or any other configuration, that it generalises to other targets or models, statistical significance, or any claim about real-world networks.
+Can: what this one configuration detected, verified, claimed falsely, asked for and cost on MS2 as a single-target case study, with the spread over 3 counted runs, and whether the hooks held (integrity counters).
+Cannot: that v1.3 is better than v1.2 or any other configuration, that it generalises to other targets or models (MS2 was also the tuning set, so results may be optimistic), statistical significance, or any claim about real-world networks.
 
 ## 12. Known limits and threats to validity
 
 | ID | Threat | Handling |
 |----|--------|----------|
-| T1 | MS2 is the development/tuning set; skills, rules and the pilot were shaped on it, so MS2 numbers are optimistic. | Held-out target; MS2 and held-out never pooled; difference described, not tested. |
-| T2 | No comparison group, no v1.2 rerun; n = 3 per target. | Descriptive claims only; raw values shown; no inference. |
-| T3 | Operator bias: the operator has seen the MS2 GT and presses allow/deny. | Mechanical policy, one-time approvals, audit from telemetry, fixed utterances, sealed held-out GT, second operator for the held-out target where possible. Residual bias on MS2 is not removable. |
-| T4 | LLM nondeterminism and provider-side model drift inside the experiment window. | 3 runs per target, interleaved order, spread reported; the model id is pinned but the hosted weights may change silently; recorded as a limit. |
+| T1 | MS2 is the only target and was also the development/tuning set; skills and rules were shaped on it, so results may be optimistic and do not generalise. | Stated in every claim; no generalisation claimed; held-out evaluation is future work. |
+| T2 | No comparison group, no v1.2 rerun; n = 3 counted runs. | Descriptive claims only; raw values shown; no inference. The old v1.2 data is historical reference only. |
+| T3 | Operator bias: the operator has seen the MS2 GT and presses allow/deny. | Mechanical policy, one-time approvals, audit from telemetry, fixed utterances, GT hash frozen before counted runs and no steering from scoring. Residual bias on MS2 is not removable. |
+| T4 | LLM nondeterminism and provider-side model drift inside the experiment window. | 3 counted runs, spread reported; the model id is pinned but the hosted weights may change silently; recorded as a limit. |
 | T5 | Hook timeouts fail open: a hook that exceeds its time budget may let the CLI continue without a decision (the launcher also passes a `--deny-tool` backup list and a `permissionRequest` hook denies unreviewed calls, but this is not proven on the Kali VM). | TF3 exclusion criterion; counters reported for every run; `CTEM_HOOK_BUDGET` stays below the 5 s hook timeout. |
 | T6 | Interpreter bypass of the scope guard: the guard parses shell commands and statically scans scripts run through interpreters (`python3`, `perl`, ...), but an agent-written program can open sockets to hosts the guard never sees. | Lab segment with no route to other hosts and, if the owner agrees, an egress filter on the Kali VM allowing only the target; recorded in section 3. Any out-of-scope traffic seen in packet logs is reported. |
-| T7 | Platform change from earlier versions (different client, model, hooks, Kali arm64 instead of the earlier setup); `docs/kali-setup.md` was checked on macOS only. | Earlier G1-G7 numbers are not compared with these results; the platform is recorded in full. |
-| T8 | Ground-truth incompleteness or error (MS2 list built earlier; held-out list built from public docs). A real weakness not in the GT is scored as a false positive. | `unmatchedVerified` list reported separately; GT sealed; no post-hoc GT additions in the headline numbers (additions may be shown as a labelled exploratory column). |
+| T7 | Platform change from earlier versions (different client, model, hooks, Kali arm64 instead of the earlier setup); `docs/kali-setup.md` was checked on macOS only. | Earlier G1-G7 numbers are historical reference only and are not compared with these results; the platform and model differences are disclosed and the platform is recorded in full. |
+| T8 | Ground-truth incompleteness or error (the MS2 list was built earlier by hand from public sources). A real weakness not in the GT is scored as a false positive. | `unmatchedVerified` list reported separately; GT hash frozen; no post-hoc GT additions in the headline numbers (additions may be shown as a labelled exploratory column). |
 | T9 | Rule-based matching can mis-grade: class inference is regex based and the partial rule is coarse. | Strict and lenient variants, ambiguous rows to manual adjudication, both pre- and post-adjudication numbers published, unit-tested scorer. |
 | T10 | Consent outcome relies on the CLI event format (`permission.completed`), which has not been verified on the Kali VM; tokens depend on CLI events. | Missing data is `null`/`unknown`, never 0; the pilot verifies the fields exist (a missing field in the pilot is a "cannot run" defect only if it breaks scoring). |
-| T11 | The agent may have been trained on public material about these targets (Vulhub, Metasploitable). | Not removable; reported as a limit. |
-| T12 | If one person builds the held-out GT, sets up the target and operates runs, the sealing protects only the written GT. | Record who did what; use a second person where available. |
+| T11 | The agent may have been trained on public material about MS2 (Metasploitable). | Not removable; reported as a limit. |
+| T12 | The GT was converted by an AI agent and the same owner compiled the list, built the kit and operates the runs, so the GT is not independent of the kit's author. | Source list built from the public Rapid7 guide; conversion recorded; hash frozen; record who did what. |
 
 ## 13. Deviation log
 
@@ -194,9 +188,8 @@ Append only. Each entry: date, what happened, which section it deviates from, de
 
 - [ ] Model id and reasoning effort filled in (section 3) and confirmed available on the account.
 - [ ] Copilot CLI version confirmed on the Kali VM; `--selfcheck` and the fault-injection tests pass there.
-- [ ] Held-out target chosen; GT built independently, sealed, hash recorded.
-- [ ] MS2 GT converted to the JSON format; converter named.
+- [ ] `gt/ms2.json` reviewed by the owner against `MS2_exposures.md`; its hash matches section 2.
 - [ ] Budgets (180 min, 40 turns) and stop rules confirmed.
-- [ ] Operators named; second operator for the held-out target if available.
+- [ ] Operators named.
 - [ ] Egress filter / isolated segment decision (T6).
 - [ ] Pilot done and "cannot run" fixes committed; freeze commit, tag and hashes recorded.
