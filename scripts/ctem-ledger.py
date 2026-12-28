@@ -3,7 +3,8 @@
 
 Run it as: python3 scripts/ctem-ledger.py <subcommand> ...
   init         create an empty ledger for the session
-  archive      copy the ledger to reports/sessions/<sessionId>.ledger.json (init --archive does this and starts a fresh ledger)
+  archive      mid-session backup: copy the ledger to reports/sessions/<sessionId>.ledger.json
+               (to start a new session use: init --session <id> --host <h> --archive)
   scope        add or update a scope inventory entry (canonical service key and probe state)
   add          add a hypothesis row (status untested)
   supersede    replace a row with a re-probed one: marks the old row superseded and adds the new row carrying from it
@@ -114,18 +115,32 @@ def cmd_archive(a, path, doc):
 
 
 def cmd_init(a, path):
-    if path.exists():
-        if not a.archive:
-            raise Fail("%s already exists; run 'archive' first, then 'init --archive' to replace it" % path)
-        with Locked(path):
-            old = load(path)
-            if not archive_path(old).exists():
-                cmd_archive(a, path, old)
-            os.replace(str(path), str(path) + ".replaced")
     doc = {"schemaVersion": 1, "sessionId": a.session, "target": {"host": a.host}, "scope": [], "rows": [], "snapshots": []}
     path.parent.mkdir(parents=True, exist_ok=True)
-    save(path, None, doc)
-    print("created", path)
+    if not path.exists():
+        save(path, None, doc)
+        print("created", path)
+        return
+    if not a.archive:
+        raise Fail("%s already exists. To start a new session run: python3 scripts/ctem-ledger.py init --session %s --host %s --archive"
+                   % (path, a.session, a.host))
+    with Locked(path):
+        old = load(path)
+        dest = archive_path(old)
+        n = 1
+        while dest.exists() and dest.read_bytes() != path.read_bytes():
+            n += 1
+            dest = dest.with_name("%s.ledger.%d.json" % (old["sessionId"], n))
+        if not dest.exists():
+            shutil.copyfile(str(path), str(dest))
+        aside = str(path) + ".replaced"
+        os.replace(str(path), aside)
+        try:
+            save(path, None, doc)
+        except Fail:
+            os.replace(aside, str(path))
+            raise
+    print("created", path, "(previous ledger archived to %s)" % dest)
 
 
 def cmd_scope(a, path, doc):

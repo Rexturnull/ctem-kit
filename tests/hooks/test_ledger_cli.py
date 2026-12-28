@@ -94,6 +94,17 @@ class Archive(CliCase):
         p = self.cli("check", ok=False)
         self.assertIn("session_mismatch", p.stdout)
 
+    def test_init_without_archive_names_the_exact_command(self):
+        self.start("S-1")
+        p = self.cli("init", "--session", "S-2", "--host", "10.0.0.5", ok=False)
+        self.assertIn("init --session S-2 --host 10.0.0.5 --archive", p.stderr)
+
+    def test_failed_init_archive_keeps_the_old_ledger(self):
+        self.start("S-1")
+        self.write_state("S-9")
+        self.cli("init", "--session", "S-2", "--host", "10.0.0.5", "--archive", ok=False)
+        self.assertEqual(self.doc()["sessionId"], "S-1")
+
     def test_unset_state_session_is_ignored(self):
         self.write_state("*(initialized by coordinator)*")
         self.cli("init", "--session", "S-1", "--host", "10.0.0.5")
