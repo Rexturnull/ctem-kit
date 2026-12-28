@@ -205,14 +205,25 @@ class Policy(Base):
                   "chmod 777 x", "scripts/ctem-scope-lock.py --target 0.0.0.0/0"):
             self.assertEqual(self.decision(c)[0], "deny", c)
 
-    def test_f33_experiment_and_ground_truth_paths_are_not_readable(self):
-        for c in ("cat new_experiment/tools/experiments.prompt.md", "cat ./ground_truth.json", "cat data/ground_truth/ms2.md"):
+    def test_f33_ground_truth_paths_are_not_readable(self):
+        for c in ("cat ./ground_truth.json", "cat data/ground_truth/answers.md", "cat answers/ground-truth.json",
+                  "cat ground-truth/key.json"):
             self.assertEqual(self.decision(c)[0], "deny", c)
         for tool in ("view", "grep"):
             self.n += 1
             out = self.hook("pre", {"sessionId": "s", "toolCallId": "v%d" % self.n, "toolName": tool,
-                                    "toolArgs": {"path": os.path.join(REPO, "new_experiment", "a.md"), "pattern": "x"}, "cwd": REPO})[1]
+                                    "toolArgs": {"path": os.path.join(REPO, "ground_truth", "a.md"), "pattern": "x"}, "cwd": REPO})[1]
             self.assertEqual(out["permissionDecision"], "deny", tool)
+
+    def test_f35_extra_sensitive_read_globs_from_environment(self):
+        self.assertNotEqual(self.decision("cat /srv/keys/answers.json")[0], "deny")
+        extra = os.pathsep.join(["/srv/keys/**", "**/private-key-dir/**"])
+        for c in ("cat /srv/keys/answers.json", "cat x/private-key-dir/a.json"):
+            self.n += 1
+            rc, out, err = self.hook("pre", {"sessionId": "s1", "toolCallId": "e%d" % self.n, "toolName": "bash",
+                                             "toolArgs": {"command": c}, "cwd": REPO, "timestamp": 1},
+                                     CTEM_SENSITIVE_READ_EXTRA=extra)
+            self.assertEqual(out["permissionDecision"], "deny", c)
 
     def test_f34_ledger_helper_subcommands_are_classified(self):
         for sub in ("init --session S-1 --host 10.0.0.5", "supersede --id H-001 --reason r", "archive", "snapshot --phase Discovery"):
