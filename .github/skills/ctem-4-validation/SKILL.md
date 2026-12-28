@@ -303,10 +303,13 @@ Write only through `python3 scripts/ctem-ledger.py` — never edit `.ctem/ledger
 
 - For every row tested this session run `ctem-ledger.py update-status --id <H-NNN> --status <status>`
   with that status's fields (`--reason`, `--evidence <.ctem/evidence/path#Lstart-end>`,
-  `--independent`, `--superseded-by`). New observations are new rows (`add`), never edits to an
-  existing row's observation or hypothesis.
+  `--independent`). To change what a row says, use `supersede` (below); new observations are new rows
+  (`add`), never edits to an existing row's observation or hypothesis.
 - A row promoted to an exposure records it with `--exposure <EXP-NNN>` (and `--independent true`
-  when it is independently exploitable).
+  when it is independently exploitable). **Register the exposure first**: the `EXP-NNN` must already
+  exist in the asset file's Exposure Registry (`reports/assets/<asset>.md`, see in-place registration
+  and step 4a above) before you run `update-status --exposure`, because the hook checks that the exposure is
+  registered and may otherwise block the write or the next stop.
 - No row may remain `untested` when Validation's Phase Status is set to `completed` (see Step 4c —
   this may require a dedicated gap-acceptance pass if the loop exited early with rows still
   `untested`). Every row must end this phase in one of these six statuses, and they are not
@@ -320,7 +323,9 @@ Write only through `python3 scripts/ctem-ledger.py` — never edit `.ctem/ledger
   - `deferred-accepted` — knowingly left unresolved; reachable only through
     `ctem-ledger.py accept-gap --id <H-NNN> --reason "<reason>"`, which needs the user's own approval
     of that call, separate from any per-command decline.
-  - `superseded` — replaced by new rows (`add --carried-from`, then `--superseded-by`); the
+  - `superseded` — replaced by a new row through
+    `ctem-ledger.py supersede --id <H-old> --reason "..." --observation "..." --hypothesis "..." --source-ref "..."`,
+    which atomically marks the old row superseded and creates the new row with `carriedFrom`; the
     superseded row itself is never deleted.
   Do not conflate these: an untouched row is not automatically `inconclusive`, a row the user
   declined to test is `not-executed` (not `inconclusive`), and a row left unresolved is not
