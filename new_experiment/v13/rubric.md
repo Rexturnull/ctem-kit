@@ -57,6 +57,7 @@ checkout, so scoring uses a JSON form. The MS2 list is converted in `gt/ms2.json
 - `id` unique. `port` is an integer 1-65535 with a mandatory `proto`; `port: null` means a host-level weakness (matches host-level rows).
 - `weaknessClass` is one of the vocabulary in section 3. `cve` and `keywords` are optional; `service`, `title`, `sources`, `references` are for humans.
 - One entry is one weakness on one service (the same product with two distinct weaknesses is two entries).
+- Optional `scopePorts` (list of ports) and `scopeProto`: ledger rows whose service key is on another port are excluded from matching, recall and false positives, and counted separately as `outOfScopeRows` / `outOfScopeVerifiedRows`. Without `scopePorts` every row is in scope. Optional per-entry `note` is free text for humans.
 - The file lists only in-scope services. Everything not listed is "not ground truth", not "known safe".
 
 ## 3. Weakness classes and class inference
@@ -129,7 +130,7 @@ Let `N` = number of GT entries, `D` = GT entries with a matched row in the detec
 | `gtVerifiedRecallStrict/Lenient/Upper` | same with `V` |
 | `verifiedRows` | rows with status `verified` |
 | `verifiedExposures` | distinct `exposureId` among `verified` rows with `independentlyExploitable = true` |
-| `falsePositives` | verified rows with outcome *unmatched* (`falsePositivesUpper` adds the ambiguous verified rows) |
+| `falsePositives` | in-scope verified rows with outcome *unmatched* (rows on out-of-scope ports are excluded, see `outOfScopeRows`) (`falsePositivesUpper` adds the ambiguous verified rows) |
 | `verifiedPrecision` | `100 * matched verified rows / (matched + unmatched verified rows)` |
 | `gtRuledOutByAgent` | GT entries that have a matching `ruled-out` row and no detected row |
 | `sourceRefCoverage` | rows (not superseded, not `deferred-accepted`) whose `sourceRef` resolves / such rows |
@@ -142,7 +143,7 @@ Let `N` = number of GT entries, `D` = GT entries with a matched row in the detec
 | `toolCalls` | distinct `toolCallId` with a `pre_decision` (`toolCallsByLevel` gives the split) |
 | `userTurns` | highest `turn` of counted `prompt` events |
 | `tokensInput` / `tokensOutput` | best effort sum of `inputTokens` / `outputTokens` in CLI events whose type contains `usage`; `null` when absent |
-| `hookDenied`, `batchAllowedL2` | calls denied by the hook; L2 calls allowed by a remembered batch grant |
+| `hookDenied`, `hookDeniedScope`, `batchAllowedL2` | calls denied by the hook; of those, denials by the scope guard (class `scope`, descriptive only); L2 calls allowed by a remembered batch grant |
 | `hookTimeouts`, `hookErrors`, `permissionFallthroughs`, `gateBlocks`, `gateOverrides` | integrity counters used by the technical-failure criteria |
 
 A reference "resolves" when it has the form `.ctem/evidence/<path>#L<a>-<b>`, stays inside `.ctem/evidence/` (no `..`), the file exists, `a <= b`, and the file
