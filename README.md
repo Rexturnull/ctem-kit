@@ -1,8 +1,10 @@
 # CTEM Kit
 
-A prompt-engineering-only toolkit that automates the **Gartner CTEM (Continuous Threat Exposure Management)** five-phase workflow using AI skills and prompts in GitHub Copilot.
+A toolkit that automates the **Gartner CTEM (Continuous Threat Exposure Management)** five-phase workflow with GitHub Copilot skills and prompts, plus an optional guard layer for the Copilot CLI (command-review hooks, scope lock, observation–hypothesis ledger).
 
-**Zero code. Pure Markdown. Fully AI-driven.**
+It is a general-purpose kit: download it, point it at a target you are authorized to assess, and run `/ctem-flow`. It works on any normal Linux or macOS environment; Kali is optional.
+
+**Full guide: [docs/getting-started.md](docs/getting-started.md)**
 
 ## What is CTEM?
 
@@ -29,19 +31,30 @@ CTEM (Continuous Threat Exposure Management) is a five-phase framework introduce
 
 ### Prerequisites
 
-- [VS Code](https://code.visualstudio.com/) with [GitHub Copilot](https://marketplace.visualstudio.com/items?itemName=GitHub.copilot-chat) extension
-- Copilot Chat with agent mode enabled
+- [GitHub Copilot CLI](https://github.com/github/copilot-cli#installation) (guarded, autonomous sessions), **or** [VS Code](https://code.visualstudio.com/) with GitHub Copilot Chat in agent mode (prompt-only: you run the tools and paste output back)
+- Python 3.9+ (standard library only), `git`, `bash`
+- Optional scanners: `nmap`, `nuclei`
+
+### Install
+
+```bash
+git clone https://github.com/Rexturnull/ctem-kit.git my-assessment && cd my-assessment
+python3 tests/hooks/test_fault_injection.py     # sanity check
+```
 
 ### How to Use
 
 #### Option A: Guided Workflow (Recommended)
 
-1. Open this project in VS Code
-2. Open Copilot Chat and type:
+1. Lock the scope you are authorized to test (CLI mode): `scripts/ctem-scope-lock.py --target 192.0.2.10 --ports 22,80,443`
+2. Start a guarded session: `CTEM_AGENT=ctem-flow scripts/ctem-copilot.sh` (or open the folder in VS Code Copilot Chat)
+3. Type:
    ```
-   /ctem-flow Start a new CTEM session for target 192.168.1.0/24
+   /ctem-flow Start a new CTEM session for target 192.0.2.10
    ```
-3. The flow controller will read `ctem-state.md`, guide you through all five phases, handle transitions, and manage backtracking
+4. The flow controller reads `ctem-state.md`, guides you through all five phases, handles transitions and manages backtracking
+
+**Consent tiers (CLI mode):** read-only and local commands run freely; scans and probes need one approval per phase and category; attacks, exploits and unclassified commands need your approval every time; destructive or DoS commands are always denied. See [docs/getting-started.md](docs/getting-started.md#5-consent-tiers).
 
 #### Option B: Run Individual Phases
 
@@ -101,6 +114,10 @@ ctem-kit/
 │   │   └── TEMPLATE.md                  # Per-session report template
 │   └── assets/
 │       └── TEMPLATE.md                  # Per-machine asset profile template
+├── .ctem/                               # Hooks, ledger schema, scope lock (guard layer for Copilot CLI)
+├── scripts/                             # ctem-copilot.sh launcher, ctem-scope-lock.py, ctem-ledger.py
+├── tests/hooks/                         # Hook and ledger tests
+├── docs/                                # getting-started.md, kali-setup.md (optional environment)
 ├── ctem-state.md                        # Session state tracking (AI-managed)
 └── README.md                            # This file
 ```
@@ -120,6 +137,16 @@ ctem-kit/
 | `ctem-state.md` | Live session state. Tracks which phases are done, findings summaries, and backtrack history. Reset when starting a new session (with protection). | AI reads/writes; user can inspect |
 | `reports/sessions/TEMPLATE.md` | Session report template. Copied and filled after each CTEM round completes. | AI generates; user can inspect |
 | `reports/assets/TEMPLATE.md` | Asset profile template. One per machine, created/updated when all five phases complete. | AI updates; user can inspect |
+
+## Where Things Are Stored
+
+`ctem-state.md` (session state), `.ctem/ledger.json` and `.ctem/evidence/` (findings and raw scan output, git-ignored), `.ctem/telemetry/` (hook decisions, git-ignored), `reports/sessions/` and `reports/assets/` (reports and asset profiles). Details in [docs/getting-started.md](docs/getting-started.md#6-where-things-are-stored).
+
+## Running the Tests
+
+```bash
+for t in tests/hooks/test_*.py; do python3 "$t" || break; done
+```
 
 ## Backtracking
 

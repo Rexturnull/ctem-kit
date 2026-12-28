@@ -1,8 +1,10 @@
 # CTEM Kit
 
-一個純提示工程（Prompt Engineering）的自動化工具組，利用 GitHub Copilot 的 AI 技能與提示，自動化 **Gartner CTEM（持續威脅暴露管理）** 五階段工作流程。
+一個以 GitHub Copilot 技能與提示自動化 **Gartner CTEM（持續威脅暴露管理）** 五階段流程的工具組，並提供給 Copilot CLI 使用的選用防護層（指令審查 hook、範圍鎖、觀察—假設帳本）。
 
-**零程式碼。純 Markdown。完全由 AI 驅動。**
+這是通用型工具組：下載後，對你已獲授權評估的目標執行 `/ctem-flow` 即可。可在一般 Linux 或 macOS 環境使用，Kali 只是選用環境之一。
+
+**完整指南：[docs/getting-started.md](docs/getting-started.md)**（英文）
 
 ## 什麼是 CTEM？
 
@@ -29,19 +31,30 @@ CTEM（Continuous Threat Exposure Management，持續威脅暴露管理）是 Ga
 
 ### 前置需求
 
-- [VS Code](https://code.visualstudio.com/) 並安裝 [GitHub Copilot](https://marketplace.visualstudio.com/items?itemName=GitHub.copilot-chat) 擴充套件
-- 啟用 Copilot Chat 的 Agent 模式
+- [GitHub Copilot CLI](https://github.com/github/copilot-cli#installation)（受防護的自主執行），**或** [VS Code](https://code.visualstudio.com/) 搭配 GitHub Copilot Chat 代理模式（僅提示模式：由你執行工具並貼回輸出）
+- Python 3.9+（僅標準函式庫）、`git`、`bash`
+- 選用掃描工具：`nmap`、`nuclei`
+
+### 安裝
+
+```bash
+git clone https://github.com/Rexturnull/ctem-kit.git my-assessment && cd my-assessment
+python3 tests/hooks/test_fault_injection.py     # 基本檢查
+```
 
 ### 使用方式
 
 #### 方式 A：引導式流程（推薦）
 
-1. 在 VS Code 中開啟本專案
-2. 開啟 Copilot Chat 並輸入：
+1. 鎖定你獲授權測試的範圍（CLI 模式）：`scripts/ctem-scope-lock.py --target 192.0.2.10 --ports 22,80,443`
+2. 啟動受防護的工作階段：`CTEM_AGENT=ctem-flow scripts/ctem-copilot.sh`（或在 VS Code Copilot Chat 開啟此資料夾）
+3. 輸入：
    ```
-   /ctem-flow 對目標 192.168.1.0/24 啟動新的 CTEM 工作階段
+   /ctem-flow Start a new CTEM session for target 192.0.2.10
    ```
-3. 流程控制器會讀取 `ctem-state.md`，引導你完成所有五個階段，自動處理階段轉換和回溯
+4. 流程控制器會讀取 `ctem-state.md`，引導你完成五個階段、處理階段轉換與回溯
+
+**同意分級（CLI 模式）：** 唯讀與本機指令直接執行；掃描與探測每個階段每個類別需同意一次；攻擊、利用與未分類指令每次都需你同意；破壞性或 DoS 指令一律拒絕。詳見 [docs/getting-started.md](docs/getting-started.md#5-consent-tiers)。
 
 #### 方式 B：執行個別階段
 
@@ -101,6 +114,10 @@ ctem-kit/
 │   │   └── TEMPLATE.md                  # 每輪工作階段報告範本
 │   └── assets/
 │       └── TEMPLATE.md                  # 每台機器資產檔案範本
+├── .ctem/                               # Hook、帳本 schema、範圍鎖（Copilot CLI 防護層）
+├── scripts/                             # ctem-copilot.sh 啟動器、ctem-scope-lock.py、ctem-ledger.py
+├── tests/hooks/                         # Hook 與帳本測試
+├── docs/                                # getting-started.md、kali-setup.md（選用環境）
 ├── ctem-state.md                        # 工作階段狀態追蹤（AI 管理）
 └── README.md                            # 英文說明文件
 ```
@@ -120,6 +137,16 @@ ctem-kit/
 | `ctem-state.md` | 即時工作階段狀態。追蹤已完成階段、發現摘要和回溯歷史。啟動新工作階段時重置（含保護機制）。 | AI 讀寫；使用者可檢視 |
 | `reports/sessions/TEMPLATE.md` | 輪次報告範本。每輪 CTEM 完成後複製並填寫。 | AI 產生；使用者可檢視 |
 | `reports/assets/TEMPLATE.md` | 資產檔案範本。每台機器一份，五階段全部完成後建立/更新。 | AI 更新；使用者可檢視 |
+
+## 資料存放位置
+
+`ctem-state.md`（工作階段狀態）、`.ctem/ledger.json` 與 `.ctem/evidence/`（發現與原始掃描輸出，已被 git 忽略）、`.ctem/telemetry/`（hook 決策，已被 git 忽略）、`reports/sessions/` 與 `reports/assets/`（報告與資產檔案）。詳見 [docs/getting-started.md](docs/getting-started.md#6-where-things-are-stored)。
+
+## 執行測試
+
+```bash
+for t in tests/hooks/test_*.py; do python3 "$t" || break; done
+```
 
 ## 回溯機制
 
