@@ -219,6 +219,8 @@ class Policy(Base):
             d, why = self.decision("python3 scripts/ctem-ledger.py %s" % sub)
             self.assertEqual(d, "allow", (sub, why))
         self.assertEqual(self.decision("python3 scripts/ctem-ledger.py accept-gap --reason x")[0], "deny")
+        for sub in ("accept-gap", "scope", "supersede", "init"):
+            self.assertEqual(self.decision("python3 scripts/ctem-ledger.py %s --help" % sub)[0], "allow", sub)
 
     def test_f35_evidence_is_append_only(self):
         root = os.path.join(self.tmp, "repo")

@@ -328,6 +328,8 @@ def _ledger_cli_verdict(texts):
     if not texts or texts[0] != LEDGER_CLI or any(t.startswith("--ledger") for t in texts):
         return None
     sub = texts[1] if len(texts) > 1 else None
+    if (sub in LEDGER_SUBCOMMANDS or sub == "accept-gap") and any(t in ("-h", "--help") for t in texts[2:]):
+        return Verdict(1, "ledger_help", False, "prints usage only")
     if sub == "accept-gap":
         return Verdict(3, "ledger_accept_gap", False, "records a gap the user accepts")
     if sub in LEDGER_SUBCOMMANDS:
