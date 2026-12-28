@@ -48,7 +48,7 @@ def find_blockers(text, payload):
 
 
 def _reason(blockers):
-    lines = ["CTEM registration gate: you cannot finish yet. Resolve these items in ctem-state.md first:"]
+    lines = ["CTEM registration gate: you cannot finish yet. Resolve these items first (ledger problems with scripts/ctem-ledger.py; exposure entries in reports/assets/<asset>.md and ctem-state.md):"]
     lines += ["- [%s] %s" % (c, m) for c, m in blockers[:12]]
     return "\n".join(lines)
 

@@ -540,13 +540,14 @@ def acceptance(doc, ctx, phase):
         cov = coverage(doc, ctx)
         for k in cov["uncovered"]:
             v.append(("coverage_gap", "in-scope service %s has no source-referenced row, closed/filtered probe record or accepted gap. "
-                      "Add a row with a real evidence reference, record the probe result with 'scope', or ask the user via 'accept-gap'" % k))
+                      "In the ledger, add a row with a real evidence reference ('ctem-ledger.py add'), record the probe result ('ctem-ledger.py scope'), "
+                      "or ask the user via 'ctem-ledger.py accept-gap'" % k))
     if phase == "Validation":
         if not doc["scope"]:
             v.append(("empty_inventory", "Validation needs a scope inventory; run Discovery first or invoke Failure Protection (BLOCKED)"))
         for r in doc["rows"]:
             if r["status"] == "untested":
-                v.append(("unresolved", "%s is still untested; drive it to verified, ruled-out, inconclusive, not-executed or deferred-accepted" % r["id"]))
+                v.append(("unresolved", "%s is still untested in the ledger; use ctem-ledger.py update-status to drive it to verified, ruled-out, inconclusive, not-executed or deferred-accepted" % r["id"]))
     if phase in ("Validation", "Mobilization"):
         inv = {e["serviceKey"]: e for e in doc["scope"]}
         for r in doc["rows"]:

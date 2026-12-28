@@ -1,8 +1,8 @@
 """Hook wiring for the ledger: postToolUse validation when .ctem/ledger.json changes, and the agentStop blockers."""
 import hashlib
+import re
 
 from . import ledger, registration_gate, telemetry
-from .common import current_phase
 
 MAX_LISTED = 12
 
@@ -66,26 +66,39 @@ def validate_if_changed():
     return _format(violations, "CTEM ledger validation: .ctem/ledger.json has %d problem(s). Fix them with scripts/ctem-ledger.py now:" % len(violations))
 
 
+_PHASE_ROW = re.compile(r"^\|\s*\d+\s*\|\s*(Scoping|Discovery|Prioritization|Validation|Mobilization)\s*\|\s*([A-Za-z_ -]+?)\s*\|", re.M)
+_ORDER = ("Scoping", "Discovery", "Prioritization", "Validation", "Mobilization")
+
+
+def claimed_phase(doc, text, snaps_gated=0):
+    """The phase the agent claims to have finished, or None while a phase is still in progress.
+    A claim is Phase Status 'completed' for the latest started phase, or a snapshot newer than the last gated one."""
+    snaps = doc.get("snapshots") or []
+    if len(snaps) > snaps_gated:
+        return snaps[-1]["phase"]
+    status = {m.group(1): m.group(2).strip().lower() for m in _PHASE_ROW.finditer(text or "")}
+    started = [p for p in _ORDER if status.get(p, "not_started") != "not_started"]
+    if started and status[started[-1]] == "completed" and started[-1] in ("Discovery", "Validation", "Mobilization"):
+        return started[-1]
+    return None
+
+
 def ledger_blockers(text, payload):
-    """agentStop blockers: ledger invalid, current-phase acceptance fails, or a verified independent row has no Exposure ID."""
+    """agentStop blockers. A stop in the middle of a phase (waiting for consent or for pasted output) is allowed as long as the
+    ledger itself is valid; the phase acceptance and exposure registration are enforced only when the phase is claimed complete."""
     path = ledger.ledger_path()
     if not path.exists():
         return []
     doc, violations = ledger.load_ledger(path)
     if doc is None:
         return violations
-    phase = current_phase()
+    gated = (telemetry.read_state("ledger_gate") or {}).get("snaps", 0)
+    phase = claimed_phase(doc, text, gated)
     ctx = _context(state_text=text)
-    out = ledger.validate(doc, ctx, phase=phase if _phase_has_input(doc, phase) else None, with_exposures=True)
+    out = ledger.validate(doc, ctx, phase=phase, with_exposures=phase is not None)
+    if phase and not out:
+        telemetry.update_state("ledger_gate", lambda st: st.update({"snaps": len(doc.get("snapshots") or [])}))
     return out
-
-
-def _phase_has_input(doc, phase):
-    if phase == "Discovery":
-        return bool(doc.get("scope"))
-    if phase == "Validation":
-        return bool(doc.get("scope") or doc.get("rows"))
-    return phase == "Mobilization"
 
 
 registration_gate.register(ledger_blockers, standalone=True)

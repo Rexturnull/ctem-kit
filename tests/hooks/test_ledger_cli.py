@@ -100,6 +100,37 @@ class Archive(CliCase):
         self.cli("check")
 
 
+class StopGate(CliCase):
+    PHASES = "| 1 | Scoping | completed | x | y |\n| 2 | Discovery | %s | x | y |\n| 3 | Prioritization | not_started | - | - |\n"
+
+    def blockers(self, status):
+        from ctem_hooks import ledger_checks
+        saved = dict(os.environ)
+        os.environ.update(self.env, CTEM_LEDGER=self.ledger)
+        try:
+            return ledger_checks.ledger_blockers(self.PHASES % status, {})
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
+    def test_mid_phase_stop_is_allowed_and_completion_claim_is_blocked(self):
+        self.start()
+        self.cli("scope", "--key", "10.0.0.5:80/tcp")
+        self.assertEqual(self.blockers("in_progress"), [])
+        claimed = self.blockers("completed")
+        self.assertEqual([c for c, _ in claimed], ["coverage_gap"])
+        self.assertIn("ctem-ledger.py", claimed[0][1])
+        self.assertNotIn("ctem-state.md", claimed[0][1])
+
+    def test_invalid_ledger_blocks_even_mid_phase(self):
+        self.start()
+        doc = self.doc()
+        doc["rows"][0]["observation"] = "insufficient data"
+        with open(self.ledger, "w") as f:
+            json.dump(doc, f)
+        self.assertEqual([c for c, _ in self.blockers("in_progress")], ["filler"])
+
+
 class Registry(CliCase):
     def test_exposure_is_found_in_the_asset_registry(self):
         from ctem_hooks import ledger
