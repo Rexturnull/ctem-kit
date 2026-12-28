@@ -144,7 +144,23 @@ Define the evaluation perimeter:
 | In-Scope Services | Ports and protocols to assess, each written with **both** a human-readable label **and** its canonical Service Key in the form `<label> (<Service Key>)`, e.g. `HTTP (10.10.10.5:80/tcp)`, `HTTPS (10.10.10.5:443/tcp)`, `SSH (10.10.10.5:22/tcp)` |
 | Out-of-Scope | Explicitly excluded components (e.g. "backend DB on separate segment") |
 
-**Canonical Service Key derivation**: for every service the user names as in-scope, derive its Service Key as `<Target Host>:<port>/<proto>` in the canonical form that `.ctem/schema/ledger.schema.json` defines (lowercase host/proto, IPv6 bracketed, no leading zeros in the port). If the user names a service by protocol/role only without a port (e.g. "the web server") and the port is not yet known, ask for the port before recording the entry — a Service Key with no port cannot be derived. Then register each in-scope service in the ledger's scope inventory with `python3 scripts/ctem-ledger.py scope --key <Service Key> --in-scope yes` (run `init` first if `.ctem/ledger.json` does not exist). This inventory is what Discovery's source-reference coverage is measured against, so a service Scoping named but Discovery never scanned shows up as a gap.
+**Canonical Service Key derivation**: for every service the user names as in-scope, derive its Service Key as `<Target Host>:<port>/<proto>` in the canonical form that `.ctem/schema/ledger.schema.json` defines (lowercase host/proto, IPv6 bracketed, no leading zeros in the port). If the user names a service by protocol/role only without a port (e.g. "the web server") and the port is not yet known, ask for the port before recording the entry — a Service Key with no port cannot be derived. **Ledger initialization and scope inventory** (Copilot CLI; in VS Code, present these commands for the user to run and paste back):
+
+1. **Check the scope lock first**: `.ctem/scope.lock.json` must exist (the operator creates it; the agent never edits it). If it does not exist, every network command is denied by policy, so tell the user and continue in paste-results mode for all later scan, probe and validation steps.
+2. **Initialize the ledger** (an L1 command, no consent prompt, and it fails if a ledger already exists, in which case run `archive` for the old session first):
+
+```
+python3 scripts/ctem-ledger.py init --session <Session ID from ctem-state.md> --host <target.host>
+```
+
+   `<target.host>` is the exact Target Host string recorded in the Scoping Summary and in `.ctem/scope.lock.json` (a hostname stays a hostname, an IP stays that IP, in the same lowercase canonical form), because every service key must use the same host string or the validator rejects it as a foreign host.
+3. **Register each in-scope service**:
+
+```
+python3 scripts/ctem-ledger.py scope --key <target.host>:<port>/<proto> --in-scope yes
+```
+
+This inventory is what Discovery's source-reference coverage is measured against, so a service Scoping named but Discovery never scanned shows up as a gap.
 
 If port/service information is unknown, suggest the user run a service scan — see [tool-commands.md](./references/tool-commands.md).
 
@@ -195,6 +211,9 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] Role / Service defined
 - [ ] Business Criticality assessed (CIA triad; C/I/A ratings recorded individually in Scoping Summary, not only the aggregate level)
 - [ ] Attack surface boundary defined (In-Scope Services must list at least one port/protocol, each with its canonical Service Key alongside the human-readable label; Out-of-Scope documented)
+- [ ] `.ctem/scope.lock.json` exists (or the user was told that without it the session runs in paste-results mode)
+- [ ] Ledger initialized with `ctem-ledger.py init --session <Session ID> --host <target.host>`, using the exact Target Host string
+- [ ] Every in-scope Service Key registered with `ctem-ledger.py scope --key ... --in-scope yes`
 - [ ] Asset profile created or updated (reports/assets/)
 - [ ] Scoping Summary written to ctem-state.md
 ```
