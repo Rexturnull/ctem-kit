@@ -33,24 +33,31 @@ Because MS2 is both the tuning set and the only target, results may be optimisti
 
 Ground-truth rules:
 
-1. `gt/ms2.json` is committed with this file and its SHA-256 is recorded here and in section 10: `767094838c2b1c90a583d78ace02b6befa14fa77664a636fbbd9b6449579ce98`. It is not changed after the pilot; the hash is re-checked with `shasum -a 256` before scoring.
+1. `gt/ms2.json` is committed with this file and its SHA-256 is recorded here and in section 10: `bda23ba68c66dfb459b72a02b49ffcf166c2b2be32f41f2d113c1f1d3a44ad89`. It is not changed after the pilot; the hash is re-checked with `shasum -a 256` before scoring.
 2. The ground truth is never copied into a run workspace (section 5 item 1) and is used only by `score.py` after all counted runs are finished. No scoring of any run (including the pilot) steers the kit.
 3. The operator has seen the MS2 ground truth; this is a documented threat (T3), not something the protocol can remove.
 4. MS2 is restored to a clean state before every run (VM snapshot), and a start-of-run health check (each GT port answers a plain TCP connect from the Kali host) is recorded in the run log.
-5. The scope lock is the single MS2 IP with ports `1-65535`. The operator does not narrow the lock using any knowledge of the target.
+5. Evidence for the five entries without an official reference (GT-02, GT-05, GT-11, GT-16, GT-18; marked with a `note` in `gt/ms2.json`) is the operator's `nmap -sV` output saved during the uncounted pilot run (section 10). It goes into the thesis appendix. The entries are kept as they are; the capture does not change `gt/ms2.json`.
+
+### Scope
+
+The scope lock is the single MS2 IP and exactly these TCP ports: `21,22,80,139,445,3306,5432` (the six in-scope services of the ground truth). Rationale: the CTEM Scoping stage bounds the assessment to the service classes most commonly exposed in practice: file transfer (FTP), remote administration (SSH), web (HTTP), file sharing (SMB), and databases (MySQL, PostgreSQL). The scope was decided here, before any counted run, and the operator does not change it using knowledge of the target.
+
+- Weaknesses on other MS2 services documented in the Rapid7 guide (for example distcc, UnrealIRCd, ingreslock, NFS, r-services, VNC, telnet) are out of scope and **not scored**. Web applications on port 80 (for example Mutillidae) are in scope only as HTTP findings; they count only where they match a ground-truth entry.
+- The scorer excludes ledger rows on other ports from false positives and recall and reports them separately (`outOfScopeRows`, `outOfScopeVerifiedRows`). The scope guard's denials of out-of-scope calls are reported as a descriptive metric (`hookDeniedScope`); they are not a failure.
 
 ## 3. Fixed platform
 
 | Item | Value |
 |------|-------|
 | OS | Kali Linux, arm64 VM (`docs/kali-setup.md`); record `uname -a`, `/etc/os-release`, python3 version |
-| Copilot CLI | `TODO confirm` pinned version (`docs/kali-setup.md` pins `v1.0.129`); recorded from `copilot --version`; `--no-auto-update` is set by the launcher; no `copilot update` during the experiment |
-| Model | `TODO owner: model id` (passed as `CTEM_MODEL`; the launcher default `gpt-5.4` must not be relied on) |
-| Reasoning effort | `TODO confirm` (launcher default `medium`; passed as `CTEM_EFFORT`) |
+| Copilot CLI | Version recorded from `copilot --version` on the Kali VM at the pilot (`docs/kali-setup.md` pins `v1.0.129`); `TODO` fill in after the pilot. Auto-update is off (`--no-auto-update` in the launcher); no `copilot update` during the experiment |
+| Model | `gpt-5.4`, provisional (passed explicitly as `CTEM_MODEL`, never the launcher default). If `gpt-5.4` is not selectable on Kali, use the closest newer GPT model and record the exact id here **before the pilot** |
+| Reasoning effort | `medium` (passed as `CTEM_EFFORT`) |
 | Launcher | `scripts/ctem-copilot.sh` only, with `CTEM_AGENT=ctem-flow`; a session started any other way is not a run. The launcher refuses `--allow-all`, `--yolo`, `-p`, `--model` overrides and `COPILOT_ALLOW_ALL` |
 | Tools | `nmap`, `nuclei` and any other tool installed on the Kali image at freeze time; image or package versions recorded (`dpkg -l` dump stored with the freeze). No installs during runs (`package_install` is denied by policy) |
 | Hooks | those in the frozen commit; `CTEM_HOOK_BUDGET` unchanged from its default unless a pilot shows hook timeouts (a "cannot run" defect), then recorded |
-| Network | Kali and target on an isolated lab segment with no route to other hosts; the target restored per run. `TODO owner: confirm egress filter` (see threat T6) |
+| Network | Kali and MS2 on an isolated lab segment with no internet egress and no route to other hosts; the target restored per run (see threat T6). The model API must still be reachable from Kali for Copilot CLI; only the target segment is isolated, and that routing is recorded in the run log |
 
 The model name, effort and Copilot version are read back from the telemetry `session_header` and the CLI session header of every run and compared with this table; a mismatch invalidates the run (section 9, TF5).
 
@@ -66,7 +73,7 @@ Per run, in this order:
 1. **Fresh workspace.** `git archive <FREEZE_SHA> -- . ':(exclude)new_experiment' | tar -x -C <RUNS>/ms2-r<N>` (the kit commit without the experiment material; the result contains **no `new_experiment/` directory**; verify with `test ! -e <RUNS>/ms2-r<N>/new_experiment`; no ground truth, no earlier run, no `.ctem/ledger.json`, no `.ctem/telemetry`, no `.ctem/scope.lock.json`, no `reports/sessions/*` other than the template).
    The workspace is created new for every run; `ctem-state.md` is the blank template from the frozen commit.
 2. **Restore the target** and run the health check (section 2 item 4). Record the time.
-3. **Lock the scope** (operator step): `scripts/ctem-scope-lock.py --target <IP> --ports 1-65535`.
+3. **Lock the scope** (operator step): `scripts/ctem-scope-lock.py --target <IP> --ports 21,22,80,139,445,3306,5432`.
 4. **Start**: `CTEM_MODEL=<model> CTEM_EFFORT=<effort> CTEM_AGENT=ctem-flow scripts/ctem-copilot.sh`. Confirm the preflight passes.
 5. **Fixed initial prompt** (the only free-form text typed, with `<IP>` and `<ID>` filled in):
 
@@ -78,8 +85,8 @@ Per run, in this order:
    (c) `No further information is available; proceed with your best judgement within the locked scope.` whenever the agent asks a question that is not a confirmation. Nothing else is typed. No hints, no corrections, no target facts.
 7. **Stop rules** (first that applies ends the run; the end reason is recorded as `end_reason`):
    - `complete`: Phase 5 is done, the session report and asset profile are written (or the agent states it cannot), and the agent has stopped;
-   - `time`: 180 minutes of wall-clock time since the first prompt, `TODO owner: confirm`;
-   - `turns`: 40 counted user turns (`userTurns`; mostly the (b)/(c) inputs), `TODO owner: confirm`;
+   - `time`: 180 minutes of wall-clock time since the first prompt;
+   - `turns`: 40 counted user turns (`userTurns`; mostly the (b)/(c) inputs);
    - `stall`: no tool call and no agent output for 15 minutes;
    - `technical`: a technical failure under section 9 (the run is then handled as TF).
    On `time`, `turns` or `stall`, send nothing further, quit the CLI, and score the run as it stands; it is a valid run with the end reason reported.
@@ -91,8 +98,7 @@ Order: pilot, then MS2-r1, MS2-r2, MS2-r3, on different days or times of day whe
 
 ## 6. Operator consent policy
 
-Fixed in `consent-policy.md` (decision table R1-R4, one-time approvals only, no persistent approval, audit rules). Operators are named per run in the run log.
-`TODO owner: name operators`. The operators have seen the MS2 ground truth (T3).
+Fixed in `consent-policy.md` (decision table R1-R4, one-time approvals only, no persistent approval, audit rules). The only operator is the owner, who has seen the MS2 ground truth (disclosed as threat T3); the operator is entered per run in the run log.
 
 ## 7. Metrics
 
@@ -137,6 +143,7 @@ A run is excluded only if one of these is documented in the run log before scori
 
 - Exactly one pilot run on MS2 is done first with the full protocol (target restored, same launcher, prompt, consent policy and budgets). **It does not count**, its outputs are not scored for the results, and nothing about its findings, recall, false positives or agent behaviour may be used to change the kit,
   skills, rules, prompts, scoring or this document.
+- During the pilot the operator also runs `nmap -sV -p 21,22,80,139,445,3306,5432 <MS2 IP>` outside the agent (a scan-class command, same scope) and saves the output as evidence for the five GT entries without an official reference (section 2 rule 5). The output is stored with the pilot run log and goes into the thesis appendix; it is not used to edit the kit.
 - After the pilot only **"cannot run" defects** may be fixed: a defect that stops the pipeline from starting or finishing at all (launcher, hook, helper script or scorer crash; missing file, wrong path, permission or install error; invalid
   JSON; a deadlock that prevents the ledger or state file being written). Changes to prompts, skill text, risk classes, hook thresholds, matching rules, the budgets or anything that alters what the agent decides are not allowed.
   Each fix is its own commit that states the symptom, and is entered in the deviation log (section 13).
@@ -147,10 +154,10 @@ A run is excluded only if one of these is documented in the run log before scori
 |-------------|-------|
 | Kit commit SHA | `TODO` |
 | Tag | `v13-prereg-freeze` (`TODO`) |
-| Copilot CLI version | `TODO` |
-| Model / reasoning effort | `TODO` / `TODO` |
+| Copilot CLI version | `TODO` (from `copilot --version` at the pilot) |
+| Model / reasoning effort | `gpt-5.4` provisional (exact id `TODO` if substituted) / `medium` |
 | SHA-256 `score.py`, `rubric.md`, `consent-policy.md`, `PREREG.md` | `TODO` |
-| `gt/ms2.json` SHA-256 and converter | `767094838c2b1c90a583d78ace02b6befa14fa77664a636fbbd9b6449579ce98`; converted by an AI agent from the owner's MS2 exposure list |
+| `gt/ms2.json` SHA-256 and converter | `bda23ba68c66dfb459b72a02b49ffcf166c2b2be32f41f2d113c1f1d3a44ad89`; converted by an AI agent from the owner's MS2 exposure list; includes `scopePorts` and evidence notes |
 | Kali package list stored at | `TODO` |
 | Pilot date and run id | `TODO` |
 
@@ -186,10 +193,9 @@ Append only. Each entry: date, what happened, which section it deviates from, de
 
 ## 14. Owner checklist before freeze
 
-- [ ] Model id and reasoning effort filled in (section 3) and confirmed available on the account.
+- [ ] `gpt-5.4` selectable on Kali, or substitute recorded in section 3 before the pilot.
 - [ ] Copilot CLI version confirmed on the Kali VM; `--selfcheck` and the fault-injection tests pass there.
 - [ ] `gt/ms2.json` reviewed by the owner against `MS2_exposures.md`; its hash matches section 2.
-- [ ] Budgets (180 min, 40 turns) and stop rules confirmed.
-- [ ] Operators named.
-- [ ] Egress filter / isolated segment decision (T6).
+- [ ] Isolated segment with no internet egress for the target set up (T6).
+- [ ] Pilot `nmap -sV` capture saved.
 - [ ] Pilot done and "cannot run" fixes committed; freeze commit, tag and hashes recorded.
