@@ -44,7 +44,9 @@ def check_write(path, cwd, rules, what="write"):
     if rel is not None:
         for pat in rules.data["protected_write"]:
             if _match(rel, pat):
-                raise Deny("%s to %s is blocked: guard configuration and evidence are read-only for the agent" % (what, rel), 4, "protected_path")
+                raise Deny("%s to %s is blocked: guard configuration is read-only for the agent" % (what, rel), 4, "protected_path")
+        if rel.startswith(".ctem/evidence/") and os.path.lexists(abs_path):
+            raise Deny("%s to %s is blocked: evidence is append-only and the ledger cites its line numbers; save new output under a new file name" % (what, rel), 4, "evidence_append_only")
         return abs_path
     roots = [_real(r) for r in rules.data["write_roots_extra"]]
     home = os.environ.get("COPILOT_HOME")

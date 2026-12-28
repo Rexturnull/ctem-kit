@@ -194,7 +194,8 @@ def _decide_bash(args, cwd, rules, scope_loader):
         raise Deny(explain.missing_reason(err), level, top.cls)
     phase = current_phase()
     l2 = sorted(set(v.cls for v in verdicts if v.level == 2))
-    batchable = level == 2
+    # A per-phase grant is meaningless without a readable phase (ctem-state.md missing or unset): ask every time.
+    batchable = level == 2 and phase != "unknown"
     if batchable:
         owners = [grants.active(c, phase) for c in l2]
         if all(owners):
