@@ -144,6 +144,31 @@ Record the user's decision for each service. Discovery does **not** modify the S
 
 For services the user chooses to include, mark them as `In-Scope = User-added` in the Open Services table.
 
+**Register every decision in the ledger scope inventory** (otherwise rows for that service fail validation as an unknown service):
+
+```
+python3 scripts/ctem-ledger.py scope --key <host>:<port>/<proto> --in-scope user-added   # Include
+python3 scripts/ctem-ledger.py scope --key <host>:<port>/<proto> --in-scope no           # Exclude
+python3 scripts/ctem-ledger.py scope --key <host>:<port>/<proto> --in-scope unexpected   # still awaiting the user's decision
+```
+
+Add `--state open|closed|filtered --probe-ref .ctem/evidence/<path>#L<start>-<end>` once the probe result is saved.
+
+**Scope lock**: the operator pins the allowed targets and ports in `.ctem/scope.lock.json`. A `user-added` port outside that lock is refused by the policy and cannot be scanned; tell the user the operator must update the lock file (the agent never edits it) and continue with the other services meanwhile. If no lock exists, network commands are denied by policy and you work in paste-results mode.
+
+**A policy deny is neither consent nor a decline.** When a hook refuses a command by policy (no scope lock, target outside the lock, protected path), the user was never asked. Do not record it as a declined command, do not mark a row `not-executed`, and do not retry it in another form. Tell the user what was denied and why, and either ask the operator to fix the policy or ask the user to run the command and paste the output.
+
+**If the user declines a Discovery scan**, there is no row to mark `not-executed` (that status needs an existing row with a source reference). Fall back to paste-results mode for that service; if the user will not provide any observation, ask per service whether to accept the gap with `ctem-ledger.py accept-gap --service-key <key> --reason "..."` (an L3 command: it needs its own approval and the `# CTEM-EXPLAIN` header described in `ctem-hook-explain.instructions.md`; see Step 2.5, item 8). Example:
+
+```
+# CTEM-EXPLAIN
+# WHAT: Record in the ledger that this service was not assessed this session, with your approval.
+# WHY: You declined the scan, and the assessment cannot close the phase without an explicit decision.
+# RISK: Nothing on the target is touched; the service stays unassessed and is reported as accepted residual risk.
+# EXPECT: The ledger marks the service as an accepted gap that you approved.
+python3 scripts/ctem-ledger.py accept-gap --service-key <host>:<port>/<proto> --reason "user declined the scan"
+```
+
 **Output:** Open Services Detected table (included in Discovery Summary).
 
 ### Step 2 — Vulnerability & Exposure Identification
