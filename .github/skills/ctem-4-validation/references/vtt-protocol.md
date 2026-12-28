@@ -102,18 +102,18 @@ Append the judgment to the root task:
    - Add one sub-task per row, phrased as a direct test of that row's hypothesis, and cite the Hyp ID, e.g. `3.1 Test whether the custom handshake accepts the vendor default sequence (H-001) — [to-do]`.
    - Do not invent additional sub-tasks beyond what the ledger's hypotheses call for. If, while testing, a genuinely new observation surfaces (e.g. an unexpected response reveals a new attack surface), first add the new observation and hypothesis as a new ledger row (see the state protocol's Lifecycle rules), then add the corresponding VTT sub-task citing that new Hyp ID — never add a VTT task "because this service type usually also has X" without a backing observation.
 
-   The table below is an **optional technique reference**, not a required checklist. Use it only to phrase a concrete test for a hypothesis the ledger already records for that service type — never to generate a hypothesis or a VTT task on its own. If the ledger has no row calling for a given technique, do not add it.
+   There is no per-service technique table: every test is derived from what was observed, using the same observation-to-hypothesis derivation for every service (details and commands in `validation-tools.md` Section 1):
 
-   | Service Type | Illustrative Techniques (use only to phrase an already-recorded hypothesis) |
+   | Observation (from the ledger row) | How to derive the test |
    |-------------|----------------------|
-   | **Web (HTTP/HTTPS)** | Directory/file enumeration, discovered login/admin surface testing, parameter fuzzing (SQLi, LFI/RFI, XSS), robots.txt/sitemap analysis |
-   | **File-transfer / file-sharing services** | Anonymous or NULL-session access testing, directory listing, sensitive-file search, write-permission testing |
-   | **Remote-access services (shell/terminal protocols)** | Banner/version confirmation, weak or default credential testing, supported-algorithm enumeration |
-   | **Database services** | Default-credential testing, unauthorized-access testing, version-specific known-vulnerability search |
-   | **Mail services (SMTP/POP3/IMAP)** | Open-relay testing, user enumeration, version-specific known-vulnerability search |
-   | **Name-resolution services (DNS)** | Zone-transfer testing, subdomain enumeration |
-   | **Management/monitoring protocols (SNMP and similar)** | Default community-string testing, information enumeration |
-   | **Any other/unidentified service** | Banner grab, version identification, known-vulnerability search appropriate to whatever was actually observed |
+   | A banner or version string naming a product and version | Look up that exact product and version in public vulnerability sources; test the hypothesis with the least intrusive check the advisory describes |
+   | A capability, verb, command or method the service advertises | Probe whether that operation works without authenticating, and which authentication modes the service says it accepts |
+   | A reachable path, parameter or endpoint | Test the input-handling behaviour the observation points to (does it accept unexpected input, does it disclose data) |
+   | A configuration or protocol setting visible in the output (e.g. weak algorithm, permissive option) | Verify the setting directly and judge whether it can be abused as observed |
+   | A login surface | Credential testing only with explicit individual consent and a user-supplied or scoped wordlist; never a built-in default-credential table |
+   | Anything else unexpected | Record it as a new observation with its own hypothesis, then test it the same way |
+
+   If the ledger has no row calling for a given test, do not add it.
 
 4. **Attack Path Analysis** — always the last root-level item. Initially contains only the header:
    ```
