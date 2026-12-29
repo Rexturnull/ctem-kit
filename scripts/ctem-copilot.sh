@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # Launch GitHub Copilot CLI for a CTEM session with the hook guardrails active.
 #   scripts/ctem-copilot.sh [extra copilot args]
-# Env: CTEM_MODEL (default gpt-5.4), CTEM_EFFORT (default medium), CTEM_AGENT (optional custom agent),
+# Env: CTEM_MODEL (optional; default is the Copilot CLI's own default model), CTEM_EFFORT (default medium), CTEM_AGENT (optional custom agent),
 #      CTEM_NO_HARDEN=1 (skip chmod a-w), CTEM_GATE_RETRIES.
-# Only sessions started here are guarded (CTEM_HOOKS=1); a copilot started any other way is not a valid experiment run.
+# Only sessions started here are guarded (CTEM_HOOKS=1); a copilot started any other way is unguarded.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MODEL="${CTEM_MODEL:-gpt-5.4}"
+MODEL="${CTEM_MODEL:-}"
 EFFORT="${CTEM_EFFORT:-medium}"
 HOOK="$REPO/.ctem/hooks/ctem_hook.py"
 
 die() { echo "ctem-copilot: $*" >&2; exit 1; }
 
-command -v copilot >/dev/null 2>&1 || die "copilot CLI not found in PATH (see docs/kali-setup.md)"
+command -v copilot >/dev/null 2>&1 || die "copilot CLI not found in PATH (see docs/getting-started.md)"
 command -v python3 >/dev/null 2>&1 || die "python3 not found in PATH"
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' || die "python3 >= 3.9 is required (found $(python3 -V 2>&1))"
 
@@ -45,13 +45,18 @@ CTEM_TRUST_DIR="$REPO" python3 -c '
 import json, os, sys
 home = sys.argv[1]
 with open(os.path.join(home, "config.json"), "w") as f:
-    json.dump({"trustedFolders": [os.environ["CTEM_TRUST_DIR"]], "model": sys.argv[2], "effortLevel": sys.argv[3]}, f)
+    json.dump({"trustedFolders": [os.environ["CTEM_TRUST_DIR"]], "effortLevel": sys.argv[3], **({"model": sys.argv[2]} if sys.argv[2] else {})}, f)
 ' "$RUN_DIR/copilot-home" "$MODEL" "$EFFORT"
 
 export COPILOT_HOME="$RUN_DIR/copilot-home"
 export CTEM_RUN_DIR="$RUN_DIR"
 export CTEM_REPO_ROOT="$REPO"
 unset COPILOT_ALLOW_ALL
+# Switches the hooks on for this session only; it is a guard switch, not an approval, so every consent is still a human key.
+export CTEM_HOOKS=1
+# The hooks read the pinned model and effort from the environment; export the values actually used (model only when set).
+if [ -n "$MODEL" ]; then export CTEM_MODEL="$MODEL"; else unset CTEM_MODEL; fi
+export CTEM_EFFORT="$EFFORT"
 
 python3 "$HOOK" --selfcheck --require-scope >"$RUN_DIR/preflight.json" || {
   cat "$RUN_DIR/preflight.json" >&2
@@ -81,10 +86,10 @@ for r in json.load(open(sys.argv[1]))["deny_tool"]:
 AGENT_ARGS=()
 [ -n "${CTEM_AGENT:-}" ] && AGENT_ARGS=(--agent "$CTEM_AGENT")
 
-echo "ctem-copilot: model=$MODEL effort=$EFFORT run=$RUN_DIR" >&2
+echo "ctem-copilot: model=${MODEL:-<copilot default>} effort=$EFFORT run=$RUN_DIR" >&2
 cd "$REPO"
 set +e
-copilot --model "$MODEL" --reasoning-effort "$EFFORT" --no-auto-update --log-dir "$RUN_DIR/cli-logs" \
+copilot ${MODEL:+--model "$MODEL"} --reasoning-effort "$EFFORT" --no-auto-update --log-dir "$RUN_DIR/cli-logs" \
   ${AGENT_ARGS[@]+"${AGENT_ARGS[@]}"} "${DENY_ARGS[@]}" "$@"
 status=$?
 set -e

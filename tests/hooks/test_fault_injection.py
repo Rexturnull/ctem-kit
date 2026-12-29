@@ -205,14 +205,23 @@ class Policy(Base):
                   "chmod 777 x", "scripts/ctem-scope-lock.py --target 0.0.0.0/0"):
             self.assertEqual(self.decision(c)[0], "deny", c)
 
-    def test_f33_experiment_and_ground_truth_paths_are_not_readable(self):
-        for c in ("cat new_experiment/tools/experiments.prompt.md", "cat ./ground_truth.json", "cat data/ground_truth/ms2.md"):
+    def test_f33_secret_paths_are_not_readable(self):
+        for c in ("cat ./.env", "cat ~/.aws/credentials"):
             self.assertEqual(self.decision(c)[0], "deny", c)
         for tool in ("view", "grep"):
             self.n += 1
             out = self.hook("pre", {"sessionId": "s", "toolCallId": "v%d" % self.n, "toolName": tool,
-                                    "toolArgs": {"path": os.path.join(REPO, "new_experiment", "a.md"), "pattern": "x"}, "cwd": REPO})[1]
+                                    "toolArgs": {"path": os.path.join(REPO, ".env"), "pattern": "x"}, "cwd": REPO})[1]
             self.assertEqual(out["permissionDecision"], "deny", tool)
+
+    def test_f33b_answer_key_globs_and_user_extra_are_not_readable(self):
+        self.assertEqual(self.decision("cat /data/ground-truth/answers.json")[0], "deny")
+        self.assertEqual(self.decision("cat /data/private-keys/a.txt")[0], "allow")
+        os.environ["CTEM_SENSITIVE_READ_EXTRA"] = "**/private-keys/**"
+        try:
+            self.assertEqual(self.decision("cat /data/private-keys/a.txt")[0], "deny")
+        finally:
+            del os.environ["CTEM_SENSITIVE_READ_EXTRA"]
 
     def test_f34_ledger_helper_subcommands_are_classified(self):
         for sub in ("init --session S-1 --host 10.0.0.5", "supersede --id H-001 --reason r", "archive", "snapshot --phase Discovery"):
@@ -333,10 +342,10 @@ class Launcher(Base):
 
     def test_f31_session_header_records_model_and_effort(self):
         p = subprocess.run([sys.executable, HOOK, "--header"], capture_output=True, text=True,
-                           env=self.env(CTEM_MODEL="gpt-5.4", CTEM_EFFORT="medium"))
+                           env=self.env(CTEM_MODEL="m1", CTEM_EFFORT="medium"))
         self.assertEqual(p.returncode, 0, p.stderr)
         h = [e for e in self.events() if e["event"] == "session_header"][0]
-        self.assertEqual((h["model"], h["reasoningEffort"]), ("gpt-5.4", "medium"))
+        self.assertEqual((h["model"], h["reasoningEffort"]), ("m1", "medium"))
 
     def test_f32_launcher_refuses_unpinnable_or_unsafe_setup(self):
         launcher = os.path.join(REPO, "scripts", "ctem-copilot.sh")
@@ -354,6 +363,39 @@ class Launcher(Base):
         # the fake build has no --reasoning-effort flag: the refusal must name it
         p = subprocess.run(["bash", launcher], capture_output=True, text=True, env=env, timeout=60)
         self.assertIn("reasoning-effort", p.stderr)
+
+    def test_f32_launcher_enables_hooks_without_user_export(self):
+        import shutil
+        root = tempfile.mkdtemp(prefix="ctem-launcher-")
+        os.makedirs(os.path.join(root, "scripts"))
+        os.makedirs(os.path.join(root, ".ctem"))
+        for f in ("ctem-copilot.sh", "ctem-scope-lock.py"):
+            shutil.copy(os.path.join(REPO, "scripts", f), os.path.join(root, "scripts", f))
+        shutil.copytree(os.path.join(REPO, ".ctem", "hooks"), os.path.join(root, ".ctem", "hooks"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(os.path.join(REPO, ".github", "hooks"), os.path.join(root, ".github", "hooks"))
+        bindir = os.path.join(root, "bin")
+        os.makedirs(bindir)
+        seen = os.path.join(root, "seen.txt")
+        with open(os.path.join(bindir, "copilot"), "w") as f:
+            f.write('#!/bin/sh\ncase "$1" in --version) echo stub;; --help) echo "--reasoning-effort";; '
+                    '*) echo "CTEM_HOOKS=${CTEM_HOOKS-unset} MODEL=${CTEM_MODEL-unset} EFFORT=${CTEM_EFFORT-unset}" > "%s";; esac\n' % seen)
+        os.chmod(os.path.join(bindir, "copilot"), 0o755)
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("CTEM_", "COPILOT_"))}
+        env["PATH"] = bindir + os.pathsep + env["PATH"]
+        subprocess.run([sys.executable, os.path.join(root, "scripts", "ctem-scope-lock.py"), "--target", "192.0.2.1",
+                        "--ports", "80", "--session-id", "t"], check=True, capture_output=True, env=env)
+        cases = ((None, {}, "CTEM_HOOKS=1 MODEL=unset EFFORT=medium"),
+                 ("0", {"CTEM_MODEL": "m1", "CTEM_EFFORT": "high"}, "CTEM_HOOKS=1 MODEL=m1 EFFORT=high"))
+        for hooks, extra, want in cases:
+            e = dict(env, **extra)
+            if hooks is not None:
+                e["CTEM_HOOKS"] = hooks
+            p = subprocess.run(["bash", os.path.join(root, "scripts", "ctem-copilot.sh")], capture_output=True,
+                               text=True, env=e, cwd=root, timeout=60)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            with open(seen) as f:
+                self.assertEqual(f.read().strip(), want)
 
 
 class Skeletons(Base):

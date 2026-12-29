@@ -23,7 +23,7 @@ def checks(require_scope=False):
     add("ctem_hooks_enabled", os.environ.get("CTEM_HOOKS") == "1", "CTEM_HOOKS=1 is required (set by scripts/ctem-copilot.sh)")
     effort = os.environ.get("CTEM_EFFORT")
     if effort is not None or require_scope:
-        add("model_pinned", bool(os.environ.get("CTEM_MODEL")), os.environ.get("CTEM_MODEL", "CTEM_MODEL unset"))
+        add("model", True, os.environ.get("CTEM_MODEL") or "Copilot CLI default (CTEM_MODEL unset)")
         add("effort_pinned", effort in EFFORTS, "CTEM_EFFORT=%s (allowed: %s)" % (effort, ", ".join(EFFORTS)))
     add("python>=3.9", sys.version_info >= (3, 9), sys.version.split()[0])
     rules = None
