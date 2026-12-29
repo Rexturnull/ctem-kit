@@ -322,8 +322,8 @@ REPEAT (user-triggered):
      commands that attempt the original exploit path are attack-class
      under ctem-tool-execution-protocol.instructions.md and require
      individual consent, with the plain-language what/why/risk/expected-result
-     disclosure, before the agent executes them directly; the user may
-     instead run the command manually and paste back results.
+     disclosure, before the agent executes them itself with the shell tool; the
+     user may decline and run the command manually instead.
      
   3. User executes (or agent executes with consent) and results are obtained.
   

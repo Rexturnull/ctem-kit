@@ -25,7 +25,7 @@ The manual entry path serves as a catch-all — users can report findings from a
 ## Interaction Style
 
 Use a **hybrid** approach:
-1. Accept scan results the user provides (pasted text or file paths) and parse them automatically.
+1. Run the planned scans yourself (after consent) and parse their output automatically; also accept scan results the user already has (pasted text or file paths).
 2. Auto-fill every field you can extract from tool output.
 3. Ask only for what is missing or ambiguous — one focused question at a time.
 4. Never re-ask information already extracted.
@@ -33,12 +33,13 @@ Use a **hybrid** approach:
 
 ## Scan Result Input
 
-Support two input methods — detect automatically:
+Support three input methods — detect automatically:
 
-- **Pasted output**: user pastes terminal output directly into the conversation.
-- **File path**: user provides a path to a scan output file (e.g., `/path/to/scan.xml`, `~/nuclei-results.json`). Read the file using `read_file`.
+- **Agent-executed (default)**: you ran the consented command with the shell tool; save its output under `.ctem/evidence/` and parse that file.
+- **File path**: user provides a path to a scan output file (e.g., `/path/to/scan.xml`, `~/nuclei-results.json`). Read the file with the file-reading tool.
+- **Pasted output**: user pastes terminal output directly into the conversation (only when the user declined a command or already holds results from elsewhere).
 
-Detection logic: if the user's message contains a file path pattern (starts with `/`, `~/`, `./`, or ends with `.xml`, `.json`, `.jsonl`, `.txt`, `.nmap`), attempt `read_file` first. If the file cannot be read or its content does not resemble scan output, fall back to treating the input as pasted text without interrupting the workflow. Otherwise, treat as pasted text.
+Detection logic: if the user's message contains a file path pattern (starts with `/`, `~/`, `./`, or ends with `.xml`, `.json`, `.jsonl`, `.txt`, `.nmap`), attempt to read the file first. If the file cannot be read or its content does not resemble scan output, fall back to treating the input as pasted text without interrupting the workflow. Otherwise, treat as pasted text.
 
 ---
 
@@ -95,14 +96,10 @@ Read the Scoping Summary to build a tailored scan plan:
 5. **Web role**: if the host's Role/Service involves web serving, recommend Nuclei web-specific templates.
 6. **Output format guidance**: suggest output flags that produce parseable results (e.g., `nmap -oN`, `nuclei -jsonl`).
 
-Output the commands verbatim (with the target IP and port list filled in from Scoping Summary). These are scan-class commands — read [ctem-tool-execution-protocol.instructions.md](../../instructions/ctem-tool-execution-protocol.instructions.md) for the four-part disclosure and batch-consent process. The wording offered to the user depends on the entry point, and the agent MUST NOT present both options where only one is actually available:
+List the commands verbatim (with the target IP and port list filled in from Scoping Summary). These are scan-class commands — read [ctem-tool-execution-protocol.instructions.md](../../instructions/ctem-tool-execution-protocol.instructions.md) for the four-part disclosure and batch-consent process. You execute them yourself with the shell tool in Copilot CLI and in VS Code Agent mode with the `ctem-flow` agent (Session Target: Copilot). First confirm you actually have a shell tool (see the mode check in the `ctem-flow` agent): in VS Code Ask / Plan, or any chat without a shell tool, STOP and tell the user to switch to `ctem-flow` / Agent — do not hand commands over for manual running. Tell the user:
+  > *"I can run these scans directly and parse the results automatically. You can approve the whole batch, approve only some, or decline any of them and run it yourself. If you have results from other tools, share those too and I'll process them as manual findings."*
 
-- **Copilot CLI** (direct execution available): offer batch consent to run the commands directly and auto-parse the results, while still allowing the user to decline and run them manually instead. Tell the user:
-  > *"I can run these scans directly and parse the results automatically, or you can run them yourself and share the output — paste it or provide the file path. You can approve all of them, approve only some, or run them yourself. If you have results from other tools, share those too and I'll process them as manual findings."*
-- **VS Code** (no direct CLI execution available to the agent): autonomous execution is not available at all. Tell the user:
-  > *"Please run these commands yourself and share the output — paste it or provide the file path. If you have results from other tools, share those too and I'll process them as manual findings."*
-
-**WAIT** for either consent-to-execute (CLI only) or pasted results before proceeding to Step 1.
+**WAIT** for batch consent (or a decline) before running anything. Each command goes out as its own shell call, starting with the `# CTEM-EXPLAIN` header from `ctem-hook-explain.instructions.md`; the hook may show its own confirmation, which is the real approval. Then proceed to Step 1 with the saved output.
 
 The user may:
 - Run all recommended scans → proceed normally
@@ -154,11 +151,11 @@ python3 scripts/ctem-ledger.py scope --key <host>:<port>/<proto> --in-scope unex
 
 Add `--state open|closed|filtered --probe-ref .ctem/evidence/<path>#L<start>-<end>` once the probe result is saved.
 
-**Scope lock**: the operator pins the allowed targets and ports in `.ctem/scope.lock.json`. A `user-added` port outside that lock is refused by the policy and cannot be scanned; tell the user the operator must update the lock file (the agent never edits it) and continue with the other services meanwhile. If no lock exists, network commands are denied by policy and you work in paste-results mode.
+**Scope lock**: the operator pins the allowed targets and ports in `.ctem/scope.lock.json`. A `user-added` port outside that lock is refused by the policy and cannot be scanned; tell the user the operator must update the lock file (the agent never edits it) and continue with the other services meanwhile. If no lock exists, network commands are denied by policy and you cannot scan until the operator creates it (run `scripts/ctem-scope-lock.py`).
 
-**A policy deny is neither consent nor a decline.** When a hook refuses a command by policy (no scope lock, target outside the lock, protected path), the user was never asked. Do not record it as a declined command, do not mark a row `not-executed`, and do not retry it in another form. Tell the user what was denied and why, and either ask the operator to fix the policy or ask the user to run the command and paste the output.
+**A policy deny is neither consent nor a decline.** When a hook refuses a command by policy (no scope lock, target outside the lock, protected path), the user was never asked. Do not record it as a declined command, do not mark a row `not-executed`, and do not retry it in another form. Tell the user what was denied and why, and either ask the operator to fix the policy or, only if the operator accepts the risk, ask the user to run the command and paste the output.
 
-**If the user declines a Discovery scan**, there is no row to mark `not-executed` (that status needs an existing row with a source reference). Fall back to paste-results mode for that service; if the user will not provide any observation, ask per service whether to accept the gap with `ctem-ledger.py accept-gap --service-key <key> --reason "..."` (an L3 command: the order is the `# CTEM-EXPLAIN` header described in `ctem-hook-explain.instructions.md`, then the user approves the ask, then the command runs; see Step 2.5, item 8). Example:
+**If the user declines a Discovery scan**, there is no row to mark `not-executed` (that status needs an existing row with a source reference). Offer the manual paste-results path for that service; if the user will not provide any observation, ask per service whether to accept the gap with `ctem-ledger.py accept-gap --service-key <key> --reason "..."` (an L3 command: the order is the `# CTEM-EXPLAIN` header described in `ctem-hook-explain.instructions.md`, then the user approves the ask, then the command runs; see Step 2.5, item 8). Example:
 
 ```
 # CTEM-EXPLAIN

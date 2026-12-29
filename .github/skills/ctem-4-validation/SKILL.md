@@ -134,7 +134,7 @@ For the highest-priority to-do task in the VTT, VRM and VGM collaborate to produ
    - Step-by-step "Recommended steps:" with exact commands (target IP filled in).
    - Result interpretation guidance: what indicates `confirmed`, `false-positive`, or `inconclusive`.
 4. **Read [validation-tools.md](./references/validation-tools.md)** for tool command references when generating commands.
-5. Present the plan to the user. Nearly all validation commands are **attack-class** under [ctem-tool-execution-protocol.instructions.md](../../instructions/ctem-tool-execution-protocol.instructions.md) (they attempt access, send payloads, or test credentials) — obtain individual consent, with the required plain-language what/why/risk/expected-result disclosure, before executing any command directly; the user may instead run it manually and paste back results as before. Purely passive confirmation commands (e.g. re-reading a banner with no auth attempt) are scan-class and need this phase's own batch consent — Validation's batch consent is independent of Discovery's and must be (re-)obtained at the start of this phase; it never carries over from another phase, even earlier in the same session. A command whose classification is ambiguous (mixed read/write behavior, uncertain side effects) is always treated as attack-class in full — never partially covered by batch consent.
+5. Present the plan to the user. Nearly all validation commands are **attack-class** under [ctem-tool-execution-protocol.instructions.md](../../instructions/ctem-tool-execution-protocol.instructions.md) (they attempt access, send payloads, or test credentials) — obtain individual consent, with the required plain-language what/why/risk/expected-result disclosure, before executing any command yourself with the shell tool; the user may decline and run it manually instead. If this chat has no shell tool (VS Code Ask / Plan), stop and tell the user to switch to the `ctem-flow` agent / Agent mode. Purely passive confirmation commands (e.g. re-reading a banner with no auth attempt) are scan-class and need this phase's own batch consent — Validation's batch consent is independent of Discovery's and must be (re-)obtained at the start of this phase; it never carries over from another phase, even earlier in the same session. A command whose classification is ambiguous (mixed read/write behavior, uncertain side effects) is always treated as attack-class in full — never partially covered by batch consent.
 
 This step happens once at initialization and then repeats within the Step 2 loop.
 
@@ -147,7 +147,7 @@ The core loop: user executes (or agent executes with consent) → VPM parses →
 REPEAT:
   1. Validation results become available, either because the user provided them
      (tool output / web content / description — if the message contains a file
-     path, attempt read_file; otherwise treat as pasted text) or because the
+     path, read that file; otherwise treat as pasted text) or because the
      agent executed the planned command after obtaining consent per
      ctem-tool-execution-protocol.instructions.md.
 

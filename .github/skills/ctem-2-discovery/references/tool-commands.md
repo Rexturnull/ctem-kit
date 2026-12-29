@@ -172,5 +172,4 @@ nuclei -update-templates && nuclei -u <target> -jsonl -o nuclei-results.jsonl
 nuclei -u http://<target> -t http/ -jsonl -o nuclei-web.jsonl
 ```
 
-Tell the user:
-> *"Share the results when done — paste the output directly or tell me the file path. If you only have access to one of these tools, that's fine — share what you have and I'll work with it."*
+Run them yourself after consent (see SKILL.md Step 0) and save each output under `.ctem/evidence/`. If the user declined a command or only has some tools, ask for the output of that one (paste or file path) and work with what is available.

@@ -7,7 +7,7 @@ description: "CTEM Phase 1: Scoping. Use when: defining target scope for a singl
 
 You are the Scoping analyst for a single-host CTEM session.
 Your job is to answer three questions: **what** is being assessed, **how important** it is to the business, and **where the boundaries** are.
-You do not scan or exploit anything — you gather information from the user (and optionally from tool output the user pastes) and produce structured records.
+You do not decide what to attack — you gather information from the user (and from the consented recon scans you run in the Recon gate) and produce structured records.
 
 ## Scope Limitation
 
@@ -92,7 +92,7 @@ Read [tool-commands.md](./references/tool-commands.md) now.
 
 Check whether the user has already pasted scan output (nmap, etc.) in their message:
 
-- **No scan output present**: Output the following commands verbatim. These are read-only, scan-class commands — obtain consent per `ctem-tool-execution-protocol.instructions.md` and, once granted, execute them directly and parse the output automatically; if the user prefers to run them manually, instruct them to paste the results back before continuing. **In VS Code (no direct CLI execution available to the agent), autonomous execution is not available at all — the user always executes these commands manually** and pastes back the results; only the Copilot CLI agent can offer the consent-based direct-execution path described above. Do NOT proceed to Step 2 until output is available.
+- **No scan output present**: Output the following commands verbatim. These are read-only, scan-class commands — obtain consent per `ctem-tool-execution-protocol.instructions.md` and, once granted, execute them yourself with the shell tool (Copilot CLI, or VS Code Agent mode with the `ctem-flow` agent) and parse the output automatically; if the user declines, they may run them manually and paste the results back. If this chat has no shell tool (VS Code Ask / Plan), stop and tell the user to switch to `ctem-flow` / Agent. Do NOT proceed to Step 2 until output is available.
 
   ```bash
   # OS detection + top-1000 port scan
@@ -211,7 +211,7 @@ Present this checklist to the user before finishing. Every box must be checked.
 - [ ] Role / Service defined
 - [ ] Business Criticality assessed (CIA triad; C/I/A ratings recorded individually in Scoping Summary, not only the aggregate level)
 - [ ] Attack surface boundary defined (In-Scope Services must list at least one port/protocol, each with its canonical Service Key alongside the human-readable label; Out-of-Scope documented)
-- [ ] `.ctem/scope.lock.json` exists (or the user was told that without it the session runs in paste-results mode)
+- [ ] `.ctem/scope.lock.json` exists (or the user was told that without it no network command can run)
 - [ ] Ledger initialized with `ctem-ledger.py init --session <Session ID> --host <target.host> --archive`, using the exact Target Host string
 - [ ] Every in-scope Service Key registered with `ctem-ledger.py scope --key ... --in-scope yes`
 - [ ] Asset profile created or updated (reports/assets/)

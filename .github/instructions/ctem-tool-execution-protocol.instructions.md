@@ -4,9 +4,9 @@ description: "CTEM tool execution & consent protocol. Use when: a Discovery, Val
 
 # CTEM Tool Execution & Consent Protocol
 
-CTEM v1.3 agents may execute commands against the target directly through the available CLI instead of only instructing the user to run them and paste back results. This capability is a convenience, not a default behavior that bypasses user control — every command class defined below has an explicit consent gate, and the disclosure before that gate must be understandable by someone who is **not** a security professional.
+CTEM agents execute commands against the target themselves with the shell tool — in Copilot CLI and in VS Code Agent mode / the `ctem-flow` custom agent (Session Target: Copilot) — instead of instructing the user to run them and paste back results. Execution is the default; it does not bypass user control — every command class defined below has an explicit consent gate, and the disclosure before that gate must be understandable by someone who is **not** a security professional.
 
-This protocol is referenced by `ctem-2-discovery/SKILL.md`, `ctem-4-validation/SKILL.md`, and `ctem-5-mobilization/SKILL.md`. It does not replace their existing "paste results" fallback — a user can decline autonomous execution at any point and the skill reverts to the v1.2-style manual flow for the remainder of the session.
+This protocol is referenced by `ctem-2-discovery/SKILL.md`, `ctem-4-validation/SKILL.md`, and `ctem-5-mobilization/SKILL.md`. A user can decline a command or withdraw autonomous execution at any point; only then does the skill hand commands to the user and accept pasted results. VS Code Ask and Plan agents have no shell tool and cannot run this protocol at all: the agent stops and tells the user to switch to `ctem-flow` / Agent, rather than falling back to copy-and-paste. In VS Code keep Permissions on **Manual**: the hook's `ask` is the consent surface, and an auto-approve level may skip it (see `docs/vscode-hooks.md`).
 
 ## Command Classes
 
