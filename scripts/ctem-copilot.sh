@@ -52,6 +52,11 @@ export COPILOT_HOME="$RUN_DIR/copilot-home"
 export CTEM_RUN_DIR="$RUN_DIR"
 export CTEM_REPO_ROOT="$REPO"
 unset COPILOT_ALLOW_ALL
+# Switches the hooks on for this session only; it is a guard switch, not an approval, so every consent is still a human key.
+export CTEM_HOOKS=1
+# The hooks read the pinned model and effort from the environment; export the values actually used (model only when set).
+if [ -n "$MODEL" ]; then export CTEM_MODEL="$MODEL"; else unset CTEM_MODEL; fi
+export CTEM_EFFORT="$EFFORT"
 
 python3 "$HOOK" --selfcheck --require-scope >"$RUN_DIR/preflight.json" || {
   cat "$RUN_DIR/preflight.json" >&2

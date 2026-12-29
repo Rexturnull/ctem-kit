@@ -61,7 +61,9 @@ def check_write(path, cwd, rules, what="write"):
 def check_read(path, cwd, rules):
     abs_path = resolve(path, cwd)
     home = _real(os.path.expanduser("~"))
-    for pat in rules.data["sensitive_read"]:
+    # Users add their own globs (for example a private answer-key folder) without editing the shipped rules.
+    extra = [x for x in os.environ.get("CTEM_SENSITIVE_READ_EXTRA", "").split(os.pathsep) if x]
+    for pat in list(rules.data["sensitive_read"]) + extra:
         pat_abs = pat.replace("~", home, 1) if pat.startswith("~") else pat
         if pat.startswith("**/") and pat.endswith("/**"):
             if "/%s/" % pat[3:-3] in abs_path + "/":
