@@ -2,7 +2,11 @@
 """Entry point for CTEM Copilot CLI hooks.
 
 Usage: ctem_hook.py <pre|perm|post|postfail|prompt|stop|start|end|substart|substop|notify>
-       ctem_hook.py --selfcheck [--require-scope]
+       ctem_hook.py --selfcheck [--require-scope | --vscode]
+
+Runs under Copilot CLI (via scripts/ctem-copilot.sh) and under VS Code's Copilot harness (via run_hook.sh); both send the
+same camelCase payloads. Without a launcher-provided CTEM_RUN_DIR, state is kept per session id so grants never leak
+from one chat session into another.
 
 Safety properties: an internal watchdog fires before the CLI's own timeout (which fails open),
 errors on the decision path exit 2 (the CLI treats that as deny), and every outcome is logged.
@@ -42,10 +46,21 @@ def _session_header():
     return 0
 
 
+def _session_run_dir(payload):
+    """VS Code has no launcher to create a run dir: derive one from the session id (sanitised) instead of a shared default."""
+    if os.environ.get("CTEM_RUN_DIR"):
+        return
+    sid = str(payload.get("sessionId") or payload.get("session_id") or "")
+    sid = "".join(c for c in sid if c.isalnum() or c in "-_")[:64]
+    if sid:
+        from ctem_hooks.common import repo_root
+        os.environ["CTEM_RUN_DIR"] = str(repo_root() / ".ctem" / "telemetry" / ("session-" + sid))
+
+
 def main(argv):
     if len(argv) > 1 and argv[1] == "--selfcheck":
         from ctem_hooks import selfcheck
-        return selfcheck.run(require_scope="--require-scope" in argv)
+        return selfcheck.run(require_scope="--require-scope" in argv or "--vscode" in argv, pin_effort="--vscode" not in argv)
     if len(argv) > 1 and argv[1] == "--header":
         return _session_header()
     # Only sessions started by scripts/ctem-copilot.sh are guarded; others fall through to normal CLI permissions.
@@ -68,6 +83,14 @@ def main(argv):
         payload = json.loads(raw) if raw.strip() else {}
         if not isinstance(payload, dict):
             raise ValueError("payload is not an object")
+        _session_run_dir(payload)
+        if event in handlers.FAIL_CLOSED and "tool_name" in payload and "toolName" not in payload:
+            # snake_case payloads on a camelCase config come from VS Code's deprecated Local harness, which ignores our
+            # JSON verdict; exit 2 is the only signal it honours, so block instead of silently allowing.
+            _best_effort_log("unsupported_harness", hookEvent=event, toolName=payload.get("tool_name"))
+            sys.stderr.write("CTEM guard: this session uses the Local harness, which the CTEM hooks do not support. "
+                             "Set Session Target to Copilot in the chat input and use the Agent or ctem-flow agent.\n")
+            return 2
         out, code = fn(payload, t0)
     except Exception as e:  # noqa: BLE001 - every failure must map to an exit code
         _best_effort_log("hook_error", hookEvent=event, error="%s: %s" % (type(e).__name__, e))

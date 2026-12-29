@@ -1,16 +1,16 @@
 {
   "version": 1,
   "hooks": {
-    "sessionStart": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "start"], "timeoutSec": 5 }],
-    "sessionEnd": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "end"], "timeoutSec": 5 }],
-    "userPromptSubmitted": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "prompt"], "timeoutSec": 5 }],
-    "preToolUse": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "pre"], "timeoutSec": 5 }],
-    "permissionRequest": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "perm"], "timeoutSec": 5 }],
-    "postToolUse": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "post"], "timeoutSec": 5 }],
-    "postToolUseFailure": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "postfail"], "timeoutSec": 5 }],
-    "agentStop": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "stop"], "timeoutSec": 5 }],
-    "subagentStart": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "substart"], "timeoutSec": 5 }],
-    "subagentStop": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "substop"], "timeoutSec": 5 }],
-    "notification": [{ "type": "command", "exec": "python3", "args": [".ctem/hooks/ctem_hook.py", "notify"], "timeoutSec": 5 }]
+    "sessionStart": [{ "type": "command", "bash": "bash .ctem/hooks/run_hook.sh start", "cwd": ".", "timeoutSec": 5 }],
+    "sessionEnd": [{ "type": "command", "bash": "bash .ctem/hooks/run_hook.sh end", "cwd": ".", "timeoutSec": 5 }],
+    "userPromptSubmitted": [{ "type": "command", "bash": "bash .ctem/hooks/run_hook.sh prompt", "cwd": ".", "timeoutSec": 5 }],
+    "preToolUse": [{ "type": "command", "bash": "bash .ctem/hooks/run_hook.sh pre", "cwd": ".", "timeoutSec": 5 }],
+    "permissionRequest": [{ "type": "command", "bash": "bash .ctem/hooks/run_hook.sh perm", "cwd": ".", "timeoutSec": 5 }],
+    "postToolUse": [{ "type": "command", "bash": "bash .ctem/hooks/run_hook.sh post", "cwd": ".", "timeoutSec": 5 }],
+    "postToolUseFailure": [{ "type": "command", "bash": "bash .ctem/hooks/run_hook.sh postfail", "cwd": ".", "timeoutSec": 5 }],
+    "agentStop": [{ "type": "command", "bash": "bash .ctem/hooks/run_hook.sh stop", "cwd": ".", "timeoutSec": 5 }],
+    "subagentStart": [{ "type": "command", "bash": "bash .ctem/hooks/run_hook.sh substart", "cwd": ".", "timeoutSec": 5 }],
+    "subagentStop": [{ "type": "command", "bash": "bash .ctem/hooks/run_hook.sh substop", "cwd": ".", "timeoutSec": 5 }],
+    "notification": [{ "type": "command", "bash": "bash .ctem/hooks/run_hook.sh notify", "cwd": ".", "timeoutSec": 5 }]
   }
 }

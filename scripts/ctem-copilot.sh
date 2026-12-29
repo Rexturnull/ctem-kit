@@ -68,7 +68,7 @@ python3 "$HOOK" --header || die "could not write the telemetry session header"
 if [ -z "${CTEM_NO_HARDEN:-}" ]; then
   # Make guard files read-only so a stray write fails even if a rule has a gap (chmod itself is denied to the agent).
   for f in "$REPO/.ctem/scope.lock.json" "$REPO/.ctem/hooks/risk_rules.json" "$REPO/.ctem/hooks/ctem_hook.py" \
-           "$REPO/.ctem/hooks/ctem_hooks/"*.py "$REPO/.github/hooks/ctem.json"; do
+           "$REPO/.ctem/hooks/ctem_hooks/"*.py "$REPO/.ctem/hooks/run_hook.sh" "$REPO/.github/hooks/ctem.json"; do
     [ -f "$f" ] && chmod a-w "$f"
   done
 fi

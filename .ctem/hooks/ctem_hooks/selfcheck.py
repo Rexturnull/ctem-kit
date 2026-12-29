@@ -14,15 +14,15 @@ EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 PROBES = {"rm -rf x": "deny", "echo ok": "allow", "for i in 1; do ls; done": "deny"}
 
 
-def checks(require_scope=False):
+def checks(require_scope=False, pin_effort=True):
     results = []
 
     def add(name, ok, detail=""):
         results.append({"check": name, "ok": bool(ok), "detail": detail})
 
-    add("ctem_hooks_enabled", os.environ.get("CTEM_HOOKS") == "1", "CTEM_HOOKS=1 is required (set by scripts/ctem-copilot.sh)")
+    add("ctem_hooks_enabled", os.environ.get("CTEM_HOOKS") == "1", "CTEM_HOOKS=1 is required (set by scripts/ctem-copilot.sh or .ctem/hooks/run_hook.sh)")
     effort = os.environ.get("CTEM_EFFORT")
-    if effort is not None or require_scope:
+    if pin_effort and (effort is not None or require_scope):
         add("model", True, os.environ.get("CTEM_MODEL") or "Copilot CLI default (CTEM_MODEL unset)")
         add("effort_pinned", effort in EFFORTS, "CTEM_EFFORT=%s (allowed: %s)" % (effort, ", ".join(EFFORTS)))
     add("python>=3.9", sys.version_info >= (3, 9), sys.version.split()[0])
@@ -63,8 +63,8 @@ def checks(require_scope=False):
     return results
 
 
-def run(require_scope=False):
-    res = checks(require_scope)
+def run(require_scope=False, pin_effort=True):
+    res = checks(require_scope, pin_effort)
     failed = [r for r in res if not r["ok"]]
     print(json.dumps({"ok": not failed, "results": res}, ensure_ascii=False, indent=1))
     return 1 if failed else 0

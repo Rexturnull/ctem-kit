@@ -408,5 +408,55 @@ class Skeletons(Base):
         self.assertEqual(rc, 0)
 
 
+class VSCode(Base):
+    """VS Code's Copilot harness launches the same hooks through run_hook.sh with no launcher environment."""
+    WRAPPER = os.path.join(REPO, ".ctem", "hooks", "run_hook.sh")
+
+    def run_wrapper(self, event, payload, **env):
+        e = {k: v for k, v in os.environ.items() if not k.startswith("CTEM_")}
+        e.update(CTEM_REPO_ROOT=self.tmp, CTEM_SCOPE_LOCK=self.lock, CTEM_STATE_FILE=self.state, **env)
+        p = subprocess.run(["bash", self.WRAPPER, event], input=json.dumps(payload), capture_output=True, text=True,
+                           env=e, timeout=30)
+        return p.returncode, (json.loads(p.stdout) if p.stdout.strip() else None), p.stderr
+
+    def test_f32_config_routes_every_event_through_wrapper(self):
+        with open(os.path.join(REPO, ".github", "hooks", "ctem.json")) as f:
+            hooks = json.load(f)["hooks"]
+        sys.path.insert(0, os.path.join(REPO, ".ctem", "hooks"))
+        from ctem_hooks import handlers
+        self.assertEqual(sorted(h["bash"].split()[-1] for v in hooks.values() for h in v), sorted(handlers.HANDLERS))
+        for entries in hooks.values():
+            for h in entries:
+                self.assertTrue(h["bash"].startswith("bash .ctem/hooks/run_hook.sh "), h)
+                self.assertEqual(h["cwd"], ".")
+
+    def test_f33_wrapper_guards_by_default_with_per_session_run_dir(self):
+        pay = {"sessionId": "vsc/1", "toolCallId": "c1", "toolName": "bash", "toolArgs": {"command": "rm -rf x"}, "cwd": self.tmp}
+        rc, out, err = self.run_wrapper("pre", pay)
+        self.assertEqual((rc, out["permissionDecision"]), (0, "deny"), err)
+        self.assertTrue(os.path.exists(os.path.join(self.tmp, ".ctem", "telemetry", "session-vsc1", "telemetry.jsonl")))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, ".ctem", "telemetry", "default")))
+
+    def test_f34_wrapper_opt_out_is_a_no_op(self):
+        rc, out, _ = self.run_wrapper("pre", {"toolName": "bash", "toolArgs": {"command": "rm -rf x"}}, CTEM_HOOKS="0")
+        self.assertEqual((rc, out), (0, None))
+
+    def test_f35_local_harness_payload_is_blocked_not_ignored(self):
+        for event in ("pre", "perm"):
+            rc, out, err = self.hook(event, {"session_id": "s", "tool_name": "run_in_terminal", "tool_input": {"command": "ls"}})
+            self.assertEqual((rc, out), (2, None))
+            self.assertIn("Local harness", err)
+
+    def test_f36_vscode_selfcheck_skips_effort_pin_but_requires_scope(self):
+        p = subprocess.run([sys.executable, HOOK, "--selfcheck", "--vscode"], capture_output=True, text=True,
+                           env=self.env(CTEM_EFFORT=""))
+        res = {r["check"]: r["ok"] for r in json.loads(p.stdout)["results"]}
+        self.assertNotIn("effort_pinned", res)
+        self.assertTrue(res["scope_lock"] and res["hook_config"], p.stdout)
+        os.remove(self.lock)
+        p = subprocess.run([sys.executable, HOOK, "--selfcheck", "--vscode"], capture_output=True, text=True, env=self.env())
+        self.assertEqual(p.returncode, 1)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
