@@ -31,7 +31,7 @@ CTEM (Continuous Threat Exposure Management) is a five-phase framework introduce
 
 ### Prerequisites
 
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli#installation) (guarded, autonomous sessions), **or** [VS Code](https://code.visualstudio.com/) with GitHub Copilot Chat in agent mode (prompt-only: you run the tools and paste output back)
+- [GitHub Copilot CLI](https://github.com/github/copilot-cli#installation) (guarded, autonomous sessions), **or** [VS Code](https://code.visualstudio.com/) with GitHub Copilot Chat in Agent mode / the `ctem-flow` agent (same hooks with Session Target: Copilot; Ask and Plan cannot run commands, see [docs/vscode-hooks.md](docs/vscode-hooks.md))
 - Python 3.9+ (standard library only), `git`, `bash`
 - Optional scanners: `nmap`, `nuclei`
 

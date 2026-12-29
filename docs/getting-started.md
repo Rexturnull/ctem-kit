@@ -11,7 +11,7 @@ for the Copilot CLI: command-review hooks, a scope lock, an observation–hypoth
 | Need | Why |
 |------|-----|
 | **GitHub Copilot CLI** (`copilot`) | Guarded, autonomous sessions (recommended). Install: <https://github.com/github/copilot-cli#installation> |
-| *or* **VS Code + GitHub Copilot Chat** (agent mode) | Prompt-only mode: skills guide you, you run tools and paste output back. No hooks or scope lock. |
+| *or* **VS Code + GitHub Copilot Chat** (Agent mode, Session Target: Copilot) | Guarded sessions through the same hooks (preview feature, trusted workspace). Ask and Plan cannot run commands. See [vscode-hooks.md](vscode-hooks.md). |
 | **Python 3.9+** (standard library only) | Hooks, ledger CLI, scope lock, launcher and tests. No `pip install` needed. |
 | `git`, `bash` | Install and launcher. Linux or macOS; Windows via WSL. |
 | Scanners such as `nmap`, `nuclei` (optional) | Used when you let the agent run scans, or when you run them yourself. Any tool can be used via the manual-entry path. |
@@ -72,10 +72,15 @@ At the prompt:
 /ctem-flow Start a new CTEM session for target 192.0.2.10
 ```
 
-### Prompt-only: VS Code Copilot Chat
+### VS Code Copilot Chat (Agent mode)
 
-Open the folder in VS Code, enable agent mode and use `/ctem-flow`. The agent does not execute tools there: it tells
-you which commands to run and parses the output you paste back. There is no scope lock or hook enforcement in this mode.
+The same hooks run in VS Code when the chat uses **Session Target: Copilot** (Agent mode or the `ctem-flow` custom agent):
+
+1. Open the folder in a **trusted** workspace; keep `chat.useHooks` on and tool **Permissions on Manual** (auto-approve levels may skip the hook's confirmation).
+2. In a terminal: `python3 .ctem/hooks/ctem_hook.py --selfcheck --vscode` (create the scope lock first with `scripts/ctem-scope-lock.py`).
+3. In Chat choose the **ctem-flow** agent (or Agent mode) and run `/ctem-flow`. The agent runs scans itself through the shell tool; each command shows the hook's confirmation, and you never copy commands or paste output.
+
+**Ask and Plan cannot run commands**, so hooks and consent tiers cannot apply there; the prompt tells you to switch to `ctem-flow` / Agent instead of falling back to copy-and-paste. The deprecated Local harness is blocked. Limits and sources: [vscode-hooks.md](vscode-hooks.md).
 
 ### The five stages
 

@@ -4,7 +4,7 @@
 
 這是通用型工具組：下載後，對你已獲授權評估的目標執行 `/ctem-flow` 即可。可在一般 Linux 或 macOS 環境使用，Kali 只是選用環境之一。
 
-**完整指南：[docs/getting-started.md](docs/getting-started.md)**（英文）
+**完整指南：[docs/getting-started.zh-TW.md](docs/getting-started.zh-TW.md)**
 
 ## 什麼是 CTEM？
 
@@ -31,7 +31,7 @@ CTEM（Continuous Threat Exposure Management，持續威脅暴露管理）是 Ga
 
 ### 前置需求
 
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli#installation)（受防護的自主執行），**或** [VS Code](https://code.visualstudio.com/) 搭配 GitHub Copilot Chat 代理模式（僅提示模式：由你執行工具並貼回輸出）
+- [GitHub Copilot CLI](https://github.com/github/copilot-cli#installation)（受防護的自主執行），**或** [VS Code](https://code.visualstudio.com/) 搭配 GitHub Copilot Chat Agent 模式／`ctem-flow` agent（Session Target 選 Copilot，hook 同樣生效；Ask 與 Plan 無法執行指令，見 [docs/vscode-hooks.md](docs/vscode-hooks.md)，英文）
 - Python 3.9+（僅標準函式庫）、`git`、`bash`
 - 選用掃描工具：`nmap`、`nuclei`
 
@@ -54,7 +54,9 @@ python3 tests/hooks/test_fault_injection.py     # 基本檢查
    ```
 4. 流程控制器會讀取 `ctem-state.md`，引導你完成五個階段、處理階段轉換與回溯
 
-**同意分級（CLI 模式）：** 唯讀與本機指令直接執行；掃描與探測每個階段每個類別需同意一次；攻擊、利用與未分類指令每次都需你同意；破壞性或 DoS 指令一律拒絕。詳見 [docs/getting-started.md](docs/getting-started.md#5-consent-tiers)。
+**VS Code：** 在 Session Target 為 Copilot 的 Agent 模式或 `ctem-flow` agent 下，agent 自行執行指令、hook 逐一審查，不需複製貼上；Ask 與 Plan 無法執行指令，請切換。
+
+**同意分級：** 唯讀與本機指令直接執行；掃描與探測每個階段每個類別需同意一次；攻擊、利用與未分類指令每次都需你同意；破壞性或 DoS 指令一律拒絕。詳見 [docs/getting-started.zh-TW.md](docs/getting-started.zh-TW.md#5-同意分級)。
 
 #### 方式 B：執行個別階段
 
@@ -117,7 +119,7 @@ ctem-kit/
 ├── .ctem/                               # Hook、帳本 schema、範圍鎖（Copilot CLI 防護層）
 ├── scripts/                             # ctem-copilot.sh 啟動器、ctem-scope-lock.py、ctem-ledger.py
 ├── tests/hooks/                         # Hook 與帳本測試
-├── docs/                                # getting-started.md
+├── docs/                                # getting-started.md（含 .zh-TW 中文版）
 ├── ctem-state.md                        # 工作階段狀態追蹤（AI 管理）
 └── README.md                            # 英文說明文件
 ```
@@ -140,7 +142,7 @@ ctem-kit/
 
 ## 資料存放位置
 
-`ctem-state.md`（工作階段狀態）、`.ctem/ledger.json` 與 `.ctem/evidence/`（發現與原始掃描輸出，已被 git 忽略）、`.ctem/telemetry/`（hook 決策，已被 git 忽略）、`reports/sessions/` 與 `reports/assets/`（報告與資產檔案）。詳見 [docs/getting-started.md](docs/getting-started.md#6-where-things-are-stored)。
+`ctem-state.md`（工作階段狀態）、`.ctem/ledger.json` 與 `.ctem/evidence/`（發現與原始掃描輸出，已被 git 忽略）、`.ctem/telemetry/`（hook 決策，已被 git 忽略）、`reports/sessions/` 與 `reports/assets/`（報告與資產檔案）。詳見 [docs/getting-started.zh-TW.md](docs/getting-started.zh-TW.md#6-資料存放位置)。
 
 ## 執行測試
 
