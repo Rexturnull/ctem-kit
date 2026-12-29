@@ -117,7 +117,7 @@ ctem-kit/
 ├── .ctem/                               # Hook、帳本 schema、範圍鎖（Copilot CLI 防護層）
 ├── scripts/                             # ctem-copilot.sh 啟動器、ctem-scope-lock.py、ctem-ledger.py
 ├── tests/hooks/                         # Hook 與帳本測試
-├── docs/                                # getting-started.md、kali-setup.md（選用環境）
+├── docs/                                # getting-started.md
 ├── ctem-state.md                        # 工作階段狀態追蹤（AI 管理）
 └── README.md                            # 英文說明文件
 ```

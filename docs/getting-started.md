@@ -16,7 +16,7 @@ for the Copilot CLI: command-review hooks, a scope lock, an observation–hypoth
 | `git`, `bash` | Install and launcher. Linux or macOS; Windows via WSL. |
 | Scanners such as `nmap`, `nuclei` (optional) | Used when you let the agent run scans, or when you run them yourself. Any tool can be used via the manual-entry path. |
 
-Kali Linux is **one optional environment**, not a requirement; see [kali-setup.md](kali-setup.md).
+See [Supported environments](#supported-environments).
 
 ## 2. Install into a project
 
@@ -63,8 +63,8 @@ The launcher runs a preflight check, starts Copilot with an isolated `COPILOT_HO
 (`CTEM_HOOKS=1`) and writes telemetry. Only sessions started through it are guarded. It refuses `--allow-all`,
 `--yolo`, `COPILOT_ALLOW_ALL` and similar blanket approvals.
 
-Environment: `CTEM_MODEL` (default `gpt-5.4`), `CTEM_EFFORT` (default `medium`), `CTEM_AGENT`, `CTEM_NO_HARDEN=1`,
-`CTEM_HOOK_BUDGET`. Set `CTEM_MODEL` to a model available to your account (check `/model`).
+Environment: `CTEM_MODEL` (optional; unset uses the Copilot CLI default model, set it to override), `CTEM_EFFORT` (default `medium`), `CTEM_AGENT`, `CTEM_NO_HARDEN=1`,
+`CTEM_HOOK_BUDGET`. `CTEM_MODEL` must name a model available to your account (check `/model`); the launcher refuses `--model` as an extra argument.
 
 At the prompt:
 
@@ -135,3 +135,14 @@ CTEM_HOOKS=1 CTEM_RUN_DIR=/tmp/ctem-selfcheck python3 .ctem/hooks/ctem_hook.py -
 ```
 
 `tests/hooks/gen_ledger_fixtures.py` regenerates the ledger conformance fixtures.
+
+## Supported environments
+
+Any Linux or macOS host (Windows via WSL) with `bash`, `git`, Python 3.9+ and the Copilot CLI works, including Kali or
+another distribution that already ships your scanners. Required: the Copilot CLI (for guarded sessions). Optional:
+`nmap`, `nuclei` and whatever tools you want the agent to run. Run `--selfcheck` once on a new host. Notes:
+
+- Run as a normal user; `sudo` is denied by the hooks, so scans that need raw sockets (for example `nmap -sS`) need TCP
+  connect scans or capabilities granted to the binary by you.
+- Pin the Copilot CLI version you use (the launcher passes `--no-auto-update` and records `copilot --version` in telemetry).
+- If `hook_timeout` events appear on a slow host, raise `CTEM_HOOK_BUDGET` (default 3 s, keep it below the 5 s `timeoutSec` in `.github/hooks/ctem.json`).

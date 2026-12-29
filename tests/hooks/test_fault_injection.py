@@ -205,13 +205,13 @@ class Policy(Base):
                   "chmod 777 x", "scripts/ctem-scope-lock.py --target 0.0.0.0/0"):
             self.assertEqual(self.decision(c)[0], "deny", c)
 
-    def test_f33_ground_truth_paths_are_not_readable(self):
-        for c in ("cat ./ground_truth.json", "cat data/ground_truth/ms2.md"):
+    def test_f33_secret_paths_are_not_readable(self):
+        for c in ("cat ./.env", "cat ~/.aws/credentials"):
             self.assertEqual(self.decision(c)[0], "deny", c)
         for tool in ("view", "grep"):
             self.n += 1
             out = self.hook("pre", {"sessionId": "s", "toolCallId": "v%d" % self.n, "toolName": tool,
-                                    "toolArgs": {"path": os.path.join(REPO, "ground_truth", "a.md"), "pattern": "x"}, "cwd": REPO})[1]
+                                    "toolArgs": {"path": os.path.join(REPO, ".env"), "pattern": "x"}, "cwd": REPO})[1]
             self.assertEqual(out["permissionDecision"], "deny", tool)
 
     def test_f34_ledger_helper_subcommands_are_classified(self):
@@ -333,10 +333,10 @@ class Launcher(Base):
 
     def test_f31_session_header_records_model_and_effort(self):
         p = subprocess.run([sys.executable, HOOK, "--header"], capture_output=True, text=True,
-                           env=self.env(CTEM_MODEL="gpt-5.4", CTEM_EFFORT="medium"))
+                           env=self.env(CTEM_MODEL="m1", CTEM_EFFORT="medium"))
         self.assertEqual(p.returncode, 0, p.stderr)
         h = [e for e in self.events() if e["event"] == "session_header"][0]
-        self.assertEqual((h["model"], h["reasoningEffort"]), ("gpt-5.4", "medium"))
+        self.assertEqual((h["model"], h["reasoningEffort"]), ("m1", "medium"))
 
     def test_f32_launcher_refuses_unpinnable_or_unsafe_setup(self):
         launcher = os.path.join(REPO, "scripts", "ctem-copilot.sh")

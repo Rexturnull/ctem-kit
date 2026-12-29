@@ -12,9 +12,9 @@ python3 .ctem/hooks/ctem_hook.py --selfcheck [--require-scope]   # health check
 ```
 
 **Only sessions started with `scripts/ctem-copilot.sh` are guarded.** The hooks do nothing (no decision, no telemetry) unless the launcher
-set `CTEM_HOOKS=1`; a `copilot` started any other way is unguarded. Getting started: `docs/getting-started.md`; optional Kali setup: `docs/kali-setup.md`.
+set `CTEM_HOOKS=1`; a `copilot` started any other way is unguarded. Getting started: `docs/getting-started.md`; supported environments: `docs/getting-started.md#supported-environments`.
 
-Env: `CTEM_MODEL` (default gpt-5.4), `CTEM_EFFORT` (default medium), `CTEM_AGENT`, `CTEM_NO_HARDEN=1`, `CTEM_HOOK_BUDGET` (seconds, default 3).
+Env: `CTEM_MODEL` (optional; unset = the Copilot CLI default model), `CTEM_EFFORT` (default medium), `CTEM_AGENT`, `CTEM_NO_HARDEN=1`, `CTEM_HOOK_BUDGET` (seconds, default 3).
 
 ## Decision flow (preToolUse)
 

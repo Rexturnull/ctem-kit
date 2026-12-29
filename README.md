@@ -117,7 +117,7 @@ ctem-kit/
 ├── .ctem/                               # Hooks, ledger schema, scope lock (guard layer for Copilot CLI)
 ├── scripts/                             # ctem-copilot.sh launcher, ctem-scope-lock.py, ctem-ledger.py
 ├── tests/hooks/                         # Hook and ledger tests
-├── docs/                                # getting-started.md, kali-setup.md (optional environment)
+├── docs/                                # getting-started.md
 ├── ctem-state.md                        # Session state tracking (AI-managed)
 └── README.md                            # This file
 ```

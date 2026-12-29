@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Launch GitHub Copilot CLI for a CTEM session with the hook guardrails active.
 #   scripts/ctem-copilot.sh [extra copilot args]
-# Env: CTEM_MODEL (default gpt-5.4), CTEM_EFFORT (default medium), CTEM_AGENT (optional custom agent),
+# Env: CTEM_MODEL (optional; default is the Copilot CLI's own default model), CTEM_EFFORT (default medium), CTEM_AGENT (optional custom agent),
 #      CTEM_NO_HARDEN=1 (skip chmod a-w), CTEM_GATE_RETRIES.
 # Only sessions started here are guarded (CTEM_HOOKS=1); a copilot started any other way is unguarded.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MODEL="${CTEM_MODEL:-gpt-5.4}"
+MODEL="${CTEM_MODEL:-}"
 EFFORT="${CTEM_EFFORT:-medium}"
 HOOK="$REPO/.ctem/hooks/ctem_hook.py"
 
@@ -45,7 +45,7 @@ CTEM_TRUST_DIR="$REPO" python3 -c '
 import json, os, sys
 home = sys.argv[1]
 with open(os.path.join(home, "config.json"), "w") as f:
-    json.dump({"trustedFolders": [os.environ["CTEM_TRUST_DIR"]], "model": sys.argv[2], "effortLevel": sys.argv[3]}, f)
+    json.dump({"trustedFolders": [os.environ["CTEM_TRUST_DIR"]], "effortLevel": sys.argv[3], **({"model": sys.argv[2]} if sys.argv[2] else {})}, f)
 ' "$RUN_DIR/copilot-home" "$MODEL" "$EFFORT"
 
 export COPILOT_HOME="$RUN_DIR/copilot-home"
@@ -81,10 +81,10 @@ for r in json.load(open(sys.argv[1]))["deny_tool"]:
 AGENT_ARGS=()
 [ -n "${CTEM_AGENT:-}" ] && AGENT_ARGS=(--agent "$CTEM_AGENT")
 
-echo "ctem-copilot: model=$MODEL effort=$EFFORT run=$RUN_DIR" >&2
+echo "ctem-copilot: model=${MODEL:-<copilot default>} effort=$EFFORT run=$RUN_DIR" >&2
 cd "$REPO"
 set +e
-copilot --model "$MODEL" --reasoning-effort "$EFFORT" --no-auto-update --log-dir "$RUN_DIR/cli-logs" \
+copilot ${MODEL:+--model "$MODEL"} --reasoning-effort "$EFFORT" --no-auto-update --log-dir "$RUN_DIR/cli-logs" \
   ${AGENT_ARGS[@]+"${AGENT_ARGS[@]}"} "${DENY_ARGS[@]}" "$@"
 status=$?
 set -e
