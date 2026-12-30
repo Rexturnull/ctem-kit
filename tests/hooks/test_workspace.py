@@ -184,13 +184,13 @@ class FreshWorkspace(WorkspaceCase):
                     global_files.append(p)
         for p in global_files:
             with open(p, encoding="utf-8") as f:
-                self.assertNotIn("繁體中文", f.read(), p)
+                self.assertNotIn("language the user writes in", f.read(), p)
         scoped = glob.glob(os.path.join(TEMPLATE, ".github", "skills", "ctem-*", "SKILL.md")) + [
             os.path.join(TEMPLATE, ".github", "agents", "ctem-flow.agent.md"),
             os.path.join(TEMPLATE, ".github", "prompts", "ctem-flow.prompt.md")]
         for p in scoped:
             with open(p, encoding="utf-8") as f:
-                self.assertIn("繁體中文", f.read(), p)
+                self.assertIn("language the user writes in", f.read(), p)
 
 
 class Upgrade(WorkspaceCase):
