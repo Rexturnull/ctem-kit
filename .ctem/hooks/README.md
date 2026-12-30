@@ -35,6 +35,14 @@ is a backstop that denies whatever reaches it (hook timeout or no decision).
 `CTEM_RUN_DIR/telemetry.jsonl` (flock-protected, keyed by `toolCallId`). `ctem_merge.py --run-dir D --copilot-home H --session S`
 joins it with the CLI's `events.jsonl` into `merged.jsonl` and prints anomaly flags.
 
+Every record carries `ctemSessionId`, the assessment Session ID from `ctem-state.md` at the time it was written (absent while
+that field is unset). Ledger checks (`check`, `snapshot`, the postToolUse and agentStop validations) resolve a `consentRef`
+against the current run plus earlier runs under `.ctem/telemetry/*/`, but an earlier run contributes a tool call only when
+every one of its records is stamped with the ledger's `sessionId`; unstamped legacy records, calls stamped for another
+session, and a `toolCallId` that appears in more than one run are never accepted. This is audit evidence of a past
+decision only: batch grants (`grants.json`) stay per run, so an approval from an earlier run never allows a new command,
+and the helper's new-consent lookups (`accept-gap`, `update-status --status not-executed`) read the current run only.
+
 ## Deferred (TODO skeletons)
 
 `ctem_hooks/state_validation.py` (postToolUse additionalContext) and `ctem_hooks/registration_gate.py` (agentStop block with a

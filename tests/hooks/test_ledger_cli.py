@@ -160,6 +160,127 @@ class Consent(CliCase):
         self.cli("check")
 
 
+class CrossRun(CliCase):
+    """Consent decisions recorded in an earlier launcher run stay resolvable for the same assessment session, never for another
+    one, and never turn into a grant for new execution."""
+    HOOK = os.path.join(REPO, ".ctem", "hooks", "ctem_hook.py")
+    GAP = "10.0.0.5:8081/tcp"
+    EXPLAIN = ("# CTEM-EXPLAIN\n# WHAT: record that this service was not scanned\n# WHY: the engagement window closed\n"
+               "# RISK: none, only the ledger file changes\n# EXPECT: the gap is recorded as accepted\n")
+
+    def setUp(self):
+        super().setUp()
+        self.runs = os.path.join(self.root, ".ctem", "telemetry")
+        self.use_run("run-A")
+        with open(self.state, "w") as f:
+            f.write("| Field | Value |\n|---|---|\n| Session ID | S-1 |\n| Current Phase | Discovery |\n")
+
+    def use_run(self, name):
+        self.env["CTEM_RUN_DIR"] = os.path.join(self.runs, name)
+        self.env["COPILOT_HOME"] = os.path.join(self.root, "home-" + name)
+        os.makedirs(self.env["CTEM_RUN_DIR"], exist_ok=True)
+
+    def hook(self, event, payload):
+        env = dict(self.env, CTEM_HOOKS="1", CTEM_STATE_FILE=self.state)
+        p = subprocess.run([sys.executable, self.HOOK, event], input=json.dumps(payload), env=env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return json.loads(p.stdout) if p.stdout.strip() else None
+
+    def approved_gap(self, tid):
+        """The real pre hook asks, the CLI records the gap while the call runs, the real post hook closes it (nothing else runs)."""
+        cmd = self.EXPLAIN + "python3 scripts/ctem-ledger.py accept-gap --service-key %s --reason window closed" % self.GAP
+        out = self.hook("pre", {"sessionId": "cli-1", "toolCallId": tid, "toolName": "bash", "toolArgs": {"command": cmd}, "cwd": self.root})
+        self.assertEqual(out["permissionDecision"], "ask")
+        self.cli("accept-gap", "--service-key", self.GAP, "--reason", "Engagement window closed before the scan")
+        self.hook("post", {"sessionId": "cli-1", "toolCallId": tid, "toolName": "bash",
+                           "toolResult": {"resultType": "success", "textResultForLlm": "accepted gap"}})
+
+    def first_run(self):
+        self.start("S-1")
+        self.cli("scope", "--key", self.GAP)
+        self.approved_gap("tc-gap-A")
+        self.cli("check")
+
+    def test_records_are_stamped_with_the_assessment_session(self):
+        self.first_run()
+        with open(os.path.join(self.env["CTEM_RUN_DIR"], "telemetry.jsonl")) as f:
+            recs = [json.loads(x) for x in f if x.strip()]
+        self.assertTrue(recs)
+        self.assertEqual(set(r.get("ctemSessionId") for r in recs), {"S-1"})
+
+    def test_new_run_resolves_the_earlier_runs_consent(self):
+        self.first_run()
+        self.use_run("run-B")
+        self.cli("check")
+        self.cli("snapshot", "--phase", "Discovery")
+        self.cli("check")
+
+    def test_another_sessions_consent_is_rejected(self):
+        self.first_run()
+        self.cli("init", "--archive", "--session", "S-2", "--host", "10.0.0.5", ok=False)
+        with open(self.state, "w") as f:
+            f.write("| Session ID | S-2 |\n| Current Phase | Discovery |\n")
+        self.cli("init", "--archive", "--session", "S-2", "--host", "10.0.0.5")
+        self.cli("scope", "--key", self.GAP)
+        doc = self.doc()
+        doc["rows"].append({"id": "H-001", "serviceKey": self.GAP, "observation": "No scan coverage was obtained for this service this session",
+                            "hypothesis": "Unknown: no observation is available to form a hypothesis", "sourceRef": None,
+                            "status": "deferred-accepted", "reason": "Window closed", "carriedFrom": None,
+                            "consentRef": {"kind": "accepted-gap", "id": "tc-gap-A"}})
+        with open(self.ledger, "w") as f:
+            json.dump(doc, f)
+        self.use_run("run-B")
+        p = self.cli("check", ok=False)
+        self.assertIn("consent_ref", p.stdout)
+        self.assertIn("tc-gap-A", p.stdout)
+
+    def test_legacy_unstamped_and_duplicate_records_are_not_evidence(self):
+        self.first_run()
+        path = os.path.join(self.runs, "run-A", "telemetry.jsonl")
+        with open(path) as f:
+            recs = [json.loads(x) for x in f if x.strip()]
+        for r in recs:
+            r.pop("ctemSessionId", None)
+        with open(path, "w") as f:
+            f.write("".join(json.dumps(r) + "\n" for r in recs))
+        self.use_run("run-B")
+        self.assertIn("consent_ref", self.cli("check", ok=False).stdout)
+        for r in recs:
+            r["ctemSessionId"] = "S-1"
+        with open(path, "w") as f:
+            f.write("".join(json.dumps(r) + "\n" for r in recs))
+        self.cli("check")
+        os.makedirs(os.path.join(self.runs, "run-C"))
+        with open(os.path.join(self.runs, "run-C", "telemetry.jsonl"), "w") as f:
+            f.write(json.dumps({"event": "pre_decision", "toolCallId": "tc-gap-A", "decision": "deny", "level": 3, "ctemSessionId": "S-1"}) + "\n")
+        self.assertIn("consent_ref", self.cli("check", ok=False).stdout)
+
+    def test_old_consent_is_not_found_for_new_cli_decisions(self):
+        self.first_run()
+        self.use_run("run-B")
+        gap2 = "10.0.0.5:8082/tcp"
+        self.cli("scope", "--key", gap2)
+        self.cli("accept-gap", "--service-key", gap2, "--reason", "Engagement window closed before the scan", ok=False)
+
+    def test_old_grant_does_not_authorize_new_execution(self):
+        lock = os.path.join(self.root, "scope.lock.json")
+        with open(lock, "w") as f:
+            json.dump({"version": 1, "session_id": "S-1", "locked_at": "2000-01-01T00:00:00Z", "targets": ["10.0.0.5"], "ports": ["22"]}, f)
+        self.env["CTEM_SCOPE_LOCK"] = lock
+        cmd = ("# CTEM-EXPLAIN\n# WHAT: scan one port\n# WHY: see if ssh answers\n# RISK: low, one probe\n# EXPECT: open or closed\n"
+               "nmap -p 22 10.0.0.5")
+        pre = {"sessionId": "cli-1", "toolName": "bash", "toolArgs": {"command": cmd}, "cwd": self.root}
+        self.assertEqual(self.hook("pre", dict(pre, toolCallId="tc-scan-1"))["permissionDecision"], "ask")
+        sdir = os.path.join(self.env["COPILOT_HOME"], "session-state", "cli-1")
+        os.makedirs(sdir)
+        with open(os.path.join(sdir, "events.jsonl"), "w") as f:
+            f.write(json.dumps({"type": "permission.completed", "data": {"toolCallId": "tc-scan-1", "result": {"kind": "approved"}}}) + "\n")
+        self.hook("post", {"sessionId": "cli-1", "toolCallId": "tc-scan-1", "toolName": "bash", "toolResult": {"resultType": "success"}})
+        self.assertEqual(self.hook("pre", dict(pre, toolCallId="tc-scan-2"))["permissionDecision"], "allow")
+        self.use_run("run-B")
+        self.assertEqual(self.hook("pre", dict(pre, toolCallId="tc-scan-3"))["permissionDecision"], "ask")
+
+
 class Minor(CliCase):
     def test_status_cannot_go_back_to_untested(self):
         self.start()

@@ -18,7 +18,7 @@ import os
 import re
 from pathlib import Path
 
-from .common import repo_root
+from .common import repo_root, state_session_id  # noqa: F401 (state_session_id is re-exported)
 
 SCHEMA_PATH = Path(__file__).resolve().parent.parent.parent / "schema" / "ledger.schema.json"
 DECLINE_WINDOW_MS = int(os.environ.get("CTEM_DECLINE_WINDOW_S", "180")) * 1000
@@ -194,17 +194,6 @@ def key_host(key):
     return m.group("host") if m else None
 
 
-_SESSION_ROW = re.compile(r"^\|\s*Session ID\s*\|\s*(.*?)\s*\|\s*$", re.M)
-
-
-def state_session_id(text):
-    """Session ID written in ctem-state.md, or None while it is unset or still the template placeholder."""
-    m = _SESSION_ROW.search(text or "")
-    if not m or not m.group(1) or m.group(1).startswith("*("):
-        return None
-    return m.group(1)
-
-
 def _norm_text(s):
     return re.sub(r"\s+", " ", re.sub(r"[^\w\s/]", " ", s.lower())).strip()
 
@@ -241,11 +230,21 @@ class Context(object):
         # The post-write and stop validations run without this set and reject the gap when the post never came or failed.
         self.pending_gap_ids = set(pending_gap_ids)
         self._lines = {}
+        self._injected = events is not None
+        self.session_id = None
+
+    def bind(self, session_id):
+        """Resolve consent references for this assessment session: earlier runs contribute only records stamped with it.
+        Injected events (tests, fixtures) are used as given."""
+        if self._injected or session_id == self.session_id:
+            return
+        self.session_id = session_id
+        self._events = None
 
     @property
     def events(self):
         if self._events is None:
-            self._events = read_events()
+            self._events = read_events(self.session_id, root=self.root)
         return self._events
 
     def line_count(self, rel):
@@ -271,11 +270,10 @@ class Context(object):
         return res
 
 
-def read_events():
-    from . import telemetry
+def _read_jsonl(path):
     out = []
     try:
-        with open(str(telemetry.telemetry_path()), "r", encoding="utf-8") as f:
+        with open(str(path), "r", encoding="utf-8") as f:
             for line in f:
                 try:
                     rec = json.loads(line)
@@ -286,6 +284,51 @@ def read_events():
     except OSError:
         pass
     return out
+
+
+def _by_call(records):
+    groups = {}
+    for r in records:
+        if r.get("toolCallId"):
+            groups.setdefault(r["toolCallId"], []).append(r)
+    return groups
+
+
+def read_events(session_id=None, root=None, earlier_runs=True):
+    """Hook telemetry used to resolve consent references.
+
+    Without a session id: the current run's records, as written. With one, consent evidence is bound to that assessment:
+    - current run: records stamped with this session or unstamped (written while ctem-state.md had no Session ID); a tool
+      call with any record stamped for another session is dropped;
+    - earlier runs (the other directories under .ctem/telemetry/, only when earlier_runs): a tool call counts only when
+      every one of its records is stamped with this session. Unstamped legacy records cannot be attributed to a session and
+      are never used;
+    - a toolCallId seen in more than one run is ambiguous and dropped everywhere.
+    The result is audit evidence of past decisions only; it never grants anything (grants live in the current run's grants.json).
+    """
+    from . import telemetry
+    cur_path = telemetry.telemetry_path()
+    current = _read_jsonl(cur_path)
+    if session_id is None:
+        return current
+    field = telemetry.CTEM_SESSION_FIELD
+    cur_groups = _by_call(current)
+    drop = set(tid for tid, recs in cur_groups.items() if any(r.get(field) not in (None, session_id) for r in recs))
+    seen = dict((tid, 1) for tid in cur_groups)
+    earlier = []
+    if earlier_runs:
+        base = Path(root) if root else repo_root()
+        cur_real = os.path.realpath(str(cur_path))
+        for p in sorted(glob.glob(str(base / ".ctem" / "telemetry" / "*" / "telemetry.jsonl"))):
+            if os.path.realpath(p) == cur_real:
+                continue
+            for tid, recs in _by_call(_read_jsonl(p)).items():
+                seen[tid] = seen.get(tid, 0) + 1
+                if all(r.get(field) == session_id for r in recs):
+                    earlier += recs
+    drop |= set(tid for tid, n in seen.items() if n > 1)
+    earlier = sorted((r for r in earlier if r["toolCallId"] not in drop), key=lambda r: r.get("epochMs") or 0)
+    return earlier + [r for r in current if r.get("toolCallId") not in drop]
 
 
 def tool_calls(events):
@@ -389,6 +432,7 @@ def _consent_problem(ctx, ref, service_key, hyp_id, calls):
 
 
 def check_references(doc, ctx):
+    ctx.bind(doc["sessionId"])
     v = []
     calls = None
     for e in doc["scope"]:
@@ -530,6 +574,7 @@ def check_history(doc, ctx):
 
 def coverage(doc, ctx):
     """Source-reference coverage of the scope inventory. 'covered' is not the same as evidence-backed."""
+    ctx.bind(doc["sessionId"])
     refs_ok = ref_ok_rows(doc, ctx)
     out = {"referenced": [], "probed_no_open": [], "accepted_gap": [], "uncovered": [], "denominator": 0}
     calls = None

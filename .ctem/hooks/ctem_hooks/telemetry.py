@@ -4,9 +4,10 @@ import json
 import os
 import time
 
-from .common import now_iso, run_dir
+from .common import assessment_session_id, now_iso, run_dir
 
 LOCK_WAIT_SECONDS = 1.0
+CTEM_SESSION_FIELD = "ctemSessionId"
 
 
 class TelemetryError(Exception):
@@ -47,6 +48,11 @@ def log(event, **fields):
     """Append one record. Raises TelemetryError so callers can fail closed."""
     rec = {"schema": 1, "ts": now_iso(), "epochMs": int(time.time() * 1000), "event": event, "pid": os.getpid()}
     rec.update({k: v for k, v in fields.items() if v is not None})
+    # The assessment Session ID binds the record to one CTEM session, so a later run can tell this session's past consent
+    # decisions (audit evidence) from another session's. It never authorizes anything: grants stay in this run's grants.json.
+    sid = assessment_session_id()
+    if sid:
+        rec[CTEM_SESSION_FIELD] = sid
     line = json.dumps(rec, ensure_ascii=False, sort_keys=False) + "\n"
     path = telemetry_path()
     try:

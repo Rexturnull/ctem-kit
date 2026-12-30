@@ -47,6 +47,25 @@ def load_json(path):
         return json.load(f)
 
 
+_SESSION_ROW = re.compile(r"^\|\s*Session ID\s*\|\s*(.*?)\s*\|\s*$", re.M)
+
+
+def state_session_id(text):
+    """Session ID written in ctem-state.md, or None while it is unset or still the template placeholder."""
+    m = _SESSION_ROW.search(text or "")
+    if not m or not m.group(1) or m.group(1).startswith("*("):
+        return None
+    return m.group(1)
+
+
+def assessment_session_id():
+    """The assessment Session ID from ctem-state.md (None when unset or unreadable); telemetry records are stamped with it."""
+    try:
+        return state_session_id(state_file_path().read_text(encoding="utf-8"))
+    except OSError:
+        return None
+
+
 _PHASE_RE = re.compile(r"^\|\s*Current Phase\s*\|\s*(.*?)\s*\|\s*$", re.M)
 _KNOWN_PHASES = ("Scoping", "Discovery", "Prioritization", "Validation", "Mobilization")
 

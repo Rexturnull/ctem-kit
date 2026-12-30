@@ -201,7 +201,7 @@ def cmd_update(a, path, doc):
     if a.superseded_by:
         r["supersededBy"] = [x.strip() for x in a.superseded_by.split(",") if x.strip()]
     if a.status == "not-executed":
-        tid = L.find_consent(L.read_events(), "denied", r["serviceKey"], r["id"], L.consent_ids_used(doc, r["id"]))
+        tid = L.find_consent(new_consent_events(doc), "denied", r["serviceKey"], r["id"], L.consent_ids_used(doc, r["id"]))
         if not tid:
             raise Fail("no recorded declined or denied command for %s or %s; a not-executed row needs one" % (r["id"], r["serviceKey"]))
         r["consentRef"] = {"kind": "denied", "id": tid}
@@ -209,8 +209,13 @@ def cmd_update(a, path, doc):
     print("updated", a.id, a.status)
 
 
-def pending_gap_call(service_key, hid, exclude=()):
-    events = L.read_events()
+def new_consent_events(doc):
+    """A new consent is looked up in the current run only (earlier runs are audit evidence, never a fresh decision)."""
+    return L.read_events(doc["sessionId"], root=ROOT, earlier_runs=False)
+
+
+def pending_gap_call(doc, service_key, hid, exclude=()):
+    events = new_consent_events(doc)
     best = None
     for tid, c in L.tool_calls(events).items():
         pre = c.get("pre") or {}
@@ -228,7 +233,7 @@ def cmd_accept_gap(a, path, doc):
     key = row["serviceKey"] if row else a.service_key
     if not key:
         raise Fail("--service-key is required when the row does not exist yet")
-    tid = pending_gap_call(key, hid, L.consent_ids_used(new, hid))
+    tid = pending_gap_call(new, key, hid, L.consent_ids_used(new, hid))
     if not tid:
         raise Fail("no recorded user approval for this accept-gap call; the hook must have asked the user and recorded the approval")
     ref = {"kind": "accepted-gap", "id": tid}
