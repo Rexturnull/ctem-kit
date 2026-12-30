@@ -54,7 +54,7 @@ def git_ignored(rel):
 
 def instruction_docs():
     return sorted(os.path.relpath(p, REPO) for p in glob.glob(os.path.join(REPO, TEMPLATE, ".github", "**", "*.md"), recursive=True)
-                  if ".zh-TW." not in p and "/skill-creator/" not in p)
+                  if ".zh-TW." not in p)
 
 
 def py_flags(path):
@@ -192,7 +192,7 @@ class DocsMatchCode(unittest.TestCase):
         self.assertEqual(tables["README.md"], tables["README.zh-TW.md"])
 
     def test_kit_checkout_is_not_a_workspace(self):
-        self.assertFalse([f for f in self.tracked if f.startswith(".github/") and not f.startswith((".github/workflows/", ".github/skills/skill-creator/"))],
+        self.assertFalse([f for f in self.tracked if f.startswith(".github/") and not f.startswith(".github/workflows/")],
                          "user-facing workspace files belong in workspace-template/, not in the kit's .github/")
         self.assertFalse(os.path.exists(os.path.join(REPO, ".github", "hooks")))
         self.assertIn(TEMPLATE + "/.github/hooks/ctem.json", self.tracked)
