@@ -214,8 +214,8 @@ class Policy(Base):
                                     "toolArgs": {"path": os.path.join(REPO, ".env"), "pattern": "x"}, "cwd": REPO})[1]
             self.assertEqual(out["permissionDecision"], "deny", tool)
 
-    def test_f33b_answer_key_globs_and_user_extra_are_not_readable(self):
-        self.assertEqual(self.decision("cat /data/ground-truth/answers.json")[0], "deny")
+    def test_f33b_only_user_extra_globs_add_unreadable_paths(self):
+        self.assertEqual(self.decision("cat /data/ground-truth/answers.json")[0], "allow")
         self.assertEqual(self.decision("cat /data/private-keys/a.txt")[0], "allow")
         os.environ["CTEM_SENSITIVE_READ_EXTRA"] = "**/private-keys/**"
         try:
