@@ -9,8 +9,10 @@ permissions:
 
 jobs:
   unittest:
-    runs-on: ubuntu-latest
+    # Pinned: actions/setup-python has no Python 3.9 build for newer Ubuntu images.
+    runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         python: ["3.9", "3.12"]
     steps:
