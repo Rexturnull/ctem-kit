@@ -119,10 +119,12 @@ This metric proves only that references resolve and rows are well-formed. It doe
 A phase may be marked `completed` only after its `snapshot` succeeds. There are exactly three cases; a phase file must cite which one applies:
 
 - **Coverage condition (Discovery)**: acceptance requires source-reference coverage of the scope inventory (including accepted gaps and no filler rows). Rows left `untested` are the normal, expected handoff state; Discovery may complete with all of its rows `untested`.
-- **Resolution condition (Validation)**: acceptance requires every row to be resolved, with no row left `untested`. A run that produced zero exposures is still valid if every row is resolved.
-- **No resolution gate (Mobilization)**: Mobilization may append rows during an in-session fix-check and may complete with those rows `untested`; the only check is that a fix-check result does not regress an earlier resolved status. It is covered by neither the coverage nor the resolution condition.
+- **Resolution condition (Validation)**: acceptance requires the Discovery coverage of a non-empty scope inventory, every row resolved with no row left `untested`, and no row tested (`verified`, `ruled-out`, `inconclusive`) on a service marked out of scope or `unexpected`. A run that produced zero exposures is still valid if every row is resolved.
+- **No resolution gate (Mobilization)**: Mobilization may append rows during an in-session fix-check and may complete with those rows `untested`; the checks are that a fix-check result does not move a row resolved in the Validation snapshot back to `untested`, and that no row is tested on a service marked out of scope or `unexpected`. It is covered by neither the coverage nor the resolution condition.
 
-If a snapshot fails, no snapshot is written; fix the listed problems and retry. Do not set Phase Status to `completed` in `ctem-state.md` before the snapshot succeeds.
+Every snapshot also requires all references to resolve (evidence files and line ranges, consent references) and an intact snapshot chain. If a snapshot fails, no snapshot is written; fix the listed problems and retry. Do not set Phase Status to `completed` in `ctem-state.md` before the snapshot succeeds.
+
+Enforcement: `snapshot` and `check` run these checks in code. When Phase Status marks Discovery, Validation or Mobilization `completed` (or a new snapshot appears), the stop hook blocks the end of the turn while the acceptance fails; after `CTEM_GATE_RETRIES` (default 2) blocks for the same problems it lets the turn end and records `gate_override` in telemetry. The rest of `ctem-state.md` (other phases, Phase Summaries, the transition log) is not validated by code.
 
 ### Lifecycle
 

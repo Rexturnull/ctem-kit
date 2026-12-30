@@ -100,7 +100,7 @@ Common flow commands: `/ctem-flow Resume`, `/ctem-flow Phase complete, next step
 
 ## 5. Consent tiers
 
-Under the CLI every shell command is classified by `.ctem/hooks/risk_rules.json` before it runs:
+In a guarded session (CLI launcher, or VS Code Agent / `ctem-flow`) every shell command is classified by `.ctem/hooks/risk_rules.json` before it runs:
 
 | Level | Examples | What happens |
 |-------|----------|--------------|
@@ -112,6 +112,29 @@ Under the CLI every shell command is classified by `.ctem/hooks/risk_rules.json`
 Details: [`.github/instructions/ctem-tool-execution-protocol.instructions.md`](../.github/instructions/ctem-tool-execution-protocol.instructions.md)
 and [`.ctem/hooks/README.md`](../.ctem/hooks/README.md). You can withdraw autonomous execution at any time
 ("stop running things yourself") and the agent falls back to showing commands for you to run.
+
+An L2 approval is remembered only after the hook sees that you approved it, and only for the current run (one launcher
+run or one VS Code chat session). A new run asks again. Which of these rules are checked by code and which are only
+guidance for the model is listed in the README section
+[What Is Enforced, What Is Guidance, What Needs You](../README.md#what-is-enforced-what-is-guidance-what-needs-you).
+
+### Phase acceptance
+
+`ctem-ledger.py snapshot --phase <Phase>` refuses to write a snapshot when the phase acceptance fails, and `check`
+reports the same problems:
+
+| Phase | Checked by code |
+|-------|-----------------|
+| Discovery | every locked target and port has an observation or an accepted gap; the inventory is not empty |
+| Validation | the Discovery checks, plus no open hypothesis left untested and no out-of-scope test |
+| Mobilization | no out-of-scope test, and no hypothesis moved backwards since the Validation snapshot |
+
+All snapshots also need every reference to resolve: evidence files and line ranges exist, consent references point to a
+consent recorded by the hooks for the same session and service (earlier launcher runs of the same session count).
+When `ctem-state.md` marks one of these phases `completed`, the stop gate keeps the agent from ending its turn until the
+acceptance passes; after `CTEM_GATE_RETRIES` (default 2) blocks for the same problems it lets the agent stop and records
+`gate_override` in telemetry. The code checks that references resolve, not that the cited evidence supports the
+conclusion; that is your review.
 
 ## 6. Where things are stored
 
@@ -132,10 +155,11 @@ before sharing.
 
 ## 7. Run the tests
 
-No dependencies are needed; the suites are standard-library `unittest` files:
+No dependencies are needed; the suites are standard-library `unittest` files (CI runs the same command in
+`.github/workflows/tests.yml`):
 
 ```bash
-for t in tests/hooks/test_*.py; do python3 "$t" || break; done
+python3 -m unittest discover -s tests/hooks
 CTEM_HOOKS=1 CTEM_RUN_DIR=/tmp/ctem-selfcheck python3 .ctem/hooks/ctem_hook.py --selfcheck   # hook health check (add --require-scope after locking)
 ```
 

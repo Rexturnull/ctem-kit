@@ -20,7 +20,7 @@ CTEM (Continuous Threat Exposure Management) is a five-phase framework introduce
 
 | Layer | Component | Purpose |
 |-------|-----------|---------|
-| Global Rules | `copilot-instructions.md` | Activation gate + minimal CTEM-mode rules (auto-loaded every conversation) |
+| Global Rules | `copilot-instructions.md` | Reply-language rule (auto-loaded in every conversation in this folder) |
 | Flow Control | `/ctem-flow` (prompt) | Session lifecycle, phase transitions, backtrack checks, report generation |
 | Phase Execution | `/ctem-*` (skills) | Independent, phase-specific analysis logic |
 | State Governance | `ctem-state-protocol.instructions.md` | Read/write format rules for `ctem-state.md` (auto-loaded when state file is accessed) |
@@ -54,7 +54,7 @@ python3 tests/hooks/test_fault_injection.py     # sanity check
    ```
 4. The flow controller reads `ctem-state.md`, guides you through all five phases, handles transitions and manages backtracking
 
-**Consent tiers (CLI mode):** read-only and local commands run freely; scans and probes need one approval per phase and category; attacks, exploits, script files and unclassified commands need your approval every time; destructive or DoS commands are always denied. See [docs/getting-started.md](docs/getting-started.md#5-consent-tiers).
+**Consent tiers (CLI and VS Code Agent):** read-only and local commands run freely; scans and probes need one approval per phase and category; attacks, exploits, script files and unclassified commands need your approval every time; destructive or DoS commands are always denied. See [docs/getting-started.md](docs/getting-started.md#5-consent-tiers).
 
 #### Option B: Run Individual Phases
 
@@ -126,7 +126,7 @@ ctem-kit/
 
 | File | Role | Who Uses It |
 |------|------|-------------|
-| `copilot-instructions.md` | Activation gate: CTEM rules only apply when user enters CTEM context. Contains minimal global rules; delegates details to flow and protocol. | AI (auto-loaded) |
+| `copilot-instructions.md` | Reply-language rule only; CTEM rules live in the flow prompt, agent and instructions. | AI (auto-loaded) |
 | `ctem-state-protocol.instructions.md` | State file format rules: how to read/write `ctem-state.md`, prerequisite checks. Does NOT contain backtrack logic or report timing. | AI (auto-loaded when `ctem-state.md` is accessed) |
 | `ctem-flow.prompt.md` | Workflow controller: session lifecycle, phase transitions, backtrack checks, session start protection, and report generation. Single entry point. | User invokes via `/ctem-flow` |
 | `ctem-1-scoping/SKILL.md` | Phase 1 logic. Defines scope, inventories assets, maps attack surface. | User invokes via `/ctem-1-scoping` |
@@ -137,6 +137,49 @@ ctem-kit/
 | `ctem-state.md` | Live session state. Tracks which phases are done, findings summaries, and backtrack history. Reset when starting a new session (with protection). | AI reads/writes; user can inspect |
 | `reports/sessions/TEMPLATE.md` | Session report template. Copied and filled after each CTEM round completes. | AI generates; user can inspect |
 | `reports/assets/TEMPLATE.md` | Asset profile template. One per machine, created/updated when all five phases complete. | AI updates; user can inspect |
+
+## What Is Enforced, What Is Guidance, What Needs You
+
+The kit mixes three kinds of rules. Only the first kind is checked by a program; do not rely on the others as controls.
+
+### (a) Enforced by the program
+
+These hold in guarded sessions (the launcher `scripts/ctem-copilot.sh`, or VS Code Agent / `ctem-flow` with Session Target: Copilot and the repo hooks active). The **Code / event** column names the deny reason code or the telemetry event the guard records (`.ctem/telemetry/<run>/telemetry.jsonl`); `—` means it only prints a message.
+
+<!-- enforced-guards:start -->
+| Guard | Code / event | What happens | Implemented in |
+|-------|------|--------------|----------------|
+| Destructive, DoS and privilege commands | `destructive`, `dos`, `privilege` | Always denied (level 4 classes) | `.ctem/hooks/risk_rules.json` `commands` |
+| Backup deny list | `deny_tool` | Denied by the hook and by the CLI's `--deny-tool` list (launcher) | `.ctem/hooks/ctem_hooks/policy.py` `deny_tool_match` |
+| Unknown tools | `unknown_tool` | Any tool not listed in `risk_rules.json` `tools` is denied | `.ctem/hooks/ctem_hooks/policy.py` `_decide_tool` |
+| Shell constructs that cannot be checked | `unparseable` | Pipes into shells, loops, `eval`, command substitution and similar are denied | `.ctem/hooks/ctem_hooks/rules.py` `unparseable` |
+| Variables that change command resolution | `dangerous_env` | Denied | `.ctem/hooks/ctem_hooks/rules.py` `dangerous_env` |
+| Scope lock | `scope` | A network command whose target or port is outside `.ctem/scope.lock.json`, or whose target cannot be read, is denied; the launcher refuses to start without a lock | `.ctem/hooks/ctem_hooks/scope.py` `extract` |
+| Guard files are read-only for the agent | `protected_path`, `operator_only` | Writes to hooks, hook config, `scripts/`, the scope lock, telemetry and `ledger.json`, and running operator-only scripts such as `ctem-scope-lock.py`, are denied | `.ctem/hooks/ctem_hooks/paths.py` `check_write` |
+| Writes stay in the workspace | `out_of_bounds_write` | Writes outside the workspace and `/tmp` are denied | `.ctem/hooks/ctem_hooks/paths.py` `check_write` |
+| Evidence is append-only | `evidence_append_only` | Overwriting an existing file under `.ctem/evidence/` is denied | `.ctem/hooks/ctem_hooks/paths.py` `evidence_append_only` |
+| Secrets are not readable | `sensitive_read` | Reads of SSH keys, cloud credentials, `.env` files and similar are denied | `.ctem/hooks/ctem_hooks/paths.py` `check_read` |
+| Plain-language header | — | Scan (L2) and attack/unclassified (L3) commands without a filled `# CTEM-EXPLAIN` header are denied | `.ctem/hooks/ctem_hooks/explain.py` `parse_header` |
+| Consent tiers | `grant_recorded` | L2 asks once per class and phase, and the grant is stored only after the CLI recorded your approval; L3 asks every time; grants never carry over to another run or chat session | `.ctem/hooks/ctem_hooks/grants.py` `confirm` |
+| Fail closed | `hook_error`, `hook_timeout`, `permission_fallthrough` | A hook error, bad payload, timeout inside the hook budget, a missing `python3`, or a `permissionRequest` that reaches the backstop denies the call | `.ctem/hooks/ctem_hook.py` `_watchdog` |
+| Ledger writes | — | `scripts/ctem-ledger.py` refuses any change that introduces a schema, reference, consent, immutability or snapshot-chain problem; `snapshot` runs the phase acceptance and writes nothing if it fails | `scripts/ctem-ledger.py` `save` |
+| Ledger feedback after writes | `ledger_validation` | After a tool call changes `ledger.json`, the problems are sent back to the agent (feedback, not a block) | `.ctem/hooks/ctem_hooks/ledger_checks.py` `validate_if_changed` |
+| Stop gate | `gate_block`, `gate_override` | When `ctem-state.md` marks Discovery, Validation or Mobilization `completed`, or a new snapshot appears, the agent cannot stop while that phase's acceptance fails; after `CTEM_GATE_RETRIES` (default 2) blocks for the same problems it may stop and `gate_override` is logged | `.ctem/hooks/ctem_hooks/registration_gate.py` `check_on_stop` |
+| Launcher hardening | `session_header` | Refuses blanket-approval flags and `COPILOT_ALLOW_ALL`, pins the reasoning effort, isolates `COPILOT_HOME`, makes guard files read-only, runs the preflight | `scripts/ctem-copilot.sh` `DENY_ARGS` |
+<!-- enforced-guards:end -->
+
+The ledger checks prove that references resolve (an evidence file and line range exist, a consent event was recorded and names the same service). They do **not** prove that the cited lines support the claim.
+
+### (b) Guidance only (written in prompts, skills and instructions)
+
+The model is asked to follow these, but no program checks them: the five-phase order when you call skills directly, the backtrack check and the limit of 3 backtracks, the Phase Skip / Override Policy and the Field Completion Policy, the content and layout of `ctem-state.md` (only its `Session ID` row, `Current Phase` row and Phase Status table are read by the hooks), the plain-language disclosure in chat before a consent request, report generation and the asset registry layout, scoring and prioritization method, remediation advice, and the reply language. Source files: `.github/prompts/ctem-flow.prompt.md`, `.github/agents/ctem-flow.agent.md`, `.github/instructions/`, `.github/skills/`.
+
+### (c) Needs human judgment
+
+- Whether you are authorized to assess the target, and what goes into the scope lock.
+- Every approval prompt: read the `CTEM-EXPLAIN` text and the command before you approve. Keep VS Code Permissions on **Manual**; auto-approve levels may skip the hook's question.
+- Whether evidence actually supports a `verified` or `ruled-out` row (audit a sample), and whether prioritization and remediation advice fit your environment.
+- Risk acceptance (`accept-gap`, risk acceptance in Mobilization) and what you share: review ledger rows, evidence and reports before they leave your machine.
 
 ## Where Things Are Stored
 
@@ -149,8 +192,10 @@ Everything the agent sees, including scan output, service banners and ledger ent
 ## Running the Tests
 
 ```bash
-for t in tests/hooks/test_*.py; do python3 "$t" || break; done
+python3 -m unittest discover -s tests/hooks
 ```
+
+The same command runs in CI (`.github/workflows/tests.yml`). `tests/hooks/test_docs_consistency.py` fails when this README, the guides or the instructions name a file, command, flag, environment variable or guard that the code does not have.
 
 ## Backtracking
 
@@ -179,7 +224,7 @@ Scoping → Discovery → Prioritization → Validation ──→ Mobilization
 
 ### Adding Detail to a Phase Skill
 
-Edit the corresponding `SKILL.md` file under `.github/skills/ctem-<phase>/`. Each skill marked with `<!-- TODO -->` is a placeholder ready for full prompt implementation.
+Edit the corresponding `SKILL.md` file under `.github/skills/ctem-<phase>/`.
 
 ### Adding Reference Materials
 

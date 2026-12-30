@@ -4,7 +4,7 @@
 
 這是通用型工具組：下載後，對你已獲授權評估的目標執行 `/ctem-flow` 即可。可在一般 Linux 或 macOS 環境使用，Kali 只是選用環境之一。
 
-**完整指南：[docs/getting-started.zh-TW.md](docs/getting-started.zh-TW.md)**
+**完整指南（英文）：[docs/getting-started.md](docs/getting-started.md)**
 
 ## 什麼是 CTEM？
 
@@ -20,7 +20,7 @@ CTEM（Continuous Threat Exposure Management，持續威脅暴露管理）是 Ga
 
 | 層級 | 元件 | 用途 |
 |------|------|------|
-| 全域規則 | `copilot-instructions.md` | 啟用閘門 + 最精簡的 CTEM 模式規則（每次對話自動載入） |
+| 全域規則 | `copilot-instructions.md` | 回覆語言規則（在此資料夾的每次對話自動載入） |
 | 流程控制 | `/ctem-flow`（prompt） | 工作階段生命週期、階段轉換、回溯檢查、報告產生 |
 | 階段執行 | `/ctem-*`（skills） | 獨立的階段專屬分析邏輯 |
 | 狀態治理 | `ctem-state-protocol.instructions.md` | `ctem-state.md` 的讀寫格式規則（存取狀態檔時自動載入） |
@@ -56,7 +56,7 @@ python3 tests/hooks/test_fault_injection.py     # 基本檢查
 
 **VS Code：** 在 Session Target 為 Copilot 的 Agent 模式或 `ctem-flow` agent 下，agent 自行執行指令、hook 逐一審查，不需複製貼上；Ask 與 Plan 無法執行指令，請切換。
 
-**同意分級：** 唯讀與本機指令直接執行；掃描與探測每個階段每個類別需同意一次；攻擊、利用、執行腳本檔與未分類指令每次都需你同意；破壞性或 DoS 指令一律拒絕。詳見 [docs/getting-started.zh-TW.md](docs/getting-started.zh-TW.md#5-同意分級)。
+**同意分級（CLI 與 VS Code Agent）：** 唯讀與本機指令直接執行；掃描與探測每個階段每個類別需同意一次；攻擊、利用、執行腳本檔與未分類指令每次都需你同意；破壞性或 DoS 指令一律拒絕。詳見 [docs/getting-started.md](docs/getting-started.md#5-consent-tiers)（英文）。
 
 #### 方式 B：執行個別階段
 
@@ -99,7 +99,7 @@ python3 tests/hooks/test_fault_injection.py     # 基本檢查
 ```
 ctem-kit/
 ├── .github/
-│   ├── copilot-instructions.md          # 啟用閘門 + CTEM 模式全域規則
+│   ├── copilot-instructions.md          # 回覆語言規則
 │   ├── instructions/
 │   │   └── ctem-state-protocol.instructions.md  # 狀態檔案讀寫格式規則
 │   ├── prompts/
@@ -128,7 +128,7 @@ ctem-kit/
 
 | 檔案 | 角色 | 使用者 |
 |------|------|--------|
-| `copilot-instructions.md` | 啟用閘門：CTEM 規則僅在使用者進入 CTEM 情境時生效。包含最精簡的全域規則，將細節委派給 flow 和 protocol。 | AI（自動載入） |
+| `copilot-instructions.md` | 只有回覆語言規則；CTEM 規則寫在 flow prompt、agent 與 instructions。 | AI（自動載入） |
 | `ctem-state-protocol.instructions.md` | 狀態檔案格式規則：如何讀寫 `ctem-state.md`、先決條件檢查。不包含回溯邏輯或報告時機。 | AI（存取 `ctem-state.md` 時自動載入） |
 | `ctem-flow.prompt.md` | 流程控制器：工作階段生命週期、階段轉換、回溯檢查、啟動保護、報告產生。唯一入口。 | 使用者透過 `/ctem-flow` 呼叫 |
 | `ctem-1-scoping/SKILL.md` | 階段 1 邏輯。定義範圍、盤點資產、繪製攻擊面。 | 使用者透過 `/ctem-1-scoping` 呼叫 |
@@ -140,9 +140,52 @@ ctem-kit/
 | `reports/sessions/TEMPLATE.md` | 輪次報告範本。每輪 CTEM 完成後複製並填寫。 | AI 產生；使用者可檢視 |
 | `reports/assets/TEMPLATE.md` | 資產檔案範本。每台機器一份，五階段全部完成後建立/更新。 | AI 更新；使用者可檢視 |
 
+## 哪些由程式強制、哪些只是指引、哪些需要你判斷
+
+本工具組混合三種規則，只有第一種由程式檢查；其他兩種不能當成控制措施。
+
+### (a) 由程式強制
+
+在受防護的工作階段中成立（啟動器 `scripts/ctem-copilot.sh`，或 VS Code 的 Agent／`ctem-flow`、Session Target 為 Copilot 且 repo hook 生效）。**代碼／事件** 欄是該防護記錄的拒絕原因代碼或 telemetry 事件（`.ctem/telemetry/<run>/telemetry.jsonl`）；`—` 表示只顯示訊息。
+
+<!-- enforced-guards:start -->
+| 防護 | 代碼／事件 | 效果 | 實作位置 |
+|------|-----------|------|----------|
+| 破壞性、DoS 與提權指令 | `destructive`, `dos`, `privilege` | 一律拒絕（第 4 級類別） | `.ctem/hooks/risk_rules.json` `commands` |
+| 備援拒絕清單 | `deny_tool` | 由 hook 與 CLI 的 `--deny-tool` 清單（啟動器）拒絕 | `.ctem/hooks/ctem_hooks/policy.py` `deny_tool_match` |
+| 未知工具 | `unknown_tool` | 不在 `risk_rules.json` `tools` 中的工具一律拒絕 | `.ctem/hooks/ctem_hooks/policy.py` `_decide_tool` |
+| 無法檢查的 shell 結構 | `unparseable` | 導入 shell 的管線、迴圈、`eval`、指令替換等一律拒絕 | `.ctem/hooks/ctem_hooks/rules.py` `unparseable` |
+| 改變指令解析的變數 | `dangerous_env` | 拒絕 | `.ctem/hooks/ctem_hooks/rules.py` `dangerous_env` |
+| 範圍鎖 | `scope` | 目標或連接埠不在 `.ctem/scope.lock.json` 內、或無法辨識目標的網路指令一律拒絕；沒有範圍鎖時啟動器拒絕啟動 | `.ctem/hooks/ctem_hooks/scope.py` `extract` |
+| 防護檔案對 agent 唯讀 | `protected_path`, `operator_only` | 寫入 hook、hook 設定、`scripts/`、範圍鎖、telemetry 與 `ledger.json`，以及執行 `ctem-scope-lock.py` 等僅限操作者的腳本，一律拒絕 | `.ctem/hooks/ctem_hooks/paths.py` `check_write` |
+| 寫入限於工作區 | `out_of_bounds_write` | 寫到工作區與 `/tmp` 以外一律拒絕 | `.ctem/hooks/ctem_hooks/paths.py` `check_write` |
+| 證據只能新增 | `evidence_append_only` | 覆寫 `.ctem/evidence/` 下既有檔案一律拒絕 | `.ctem/hooks/ctem_hooks/paths.py` `evidence_append_only` |
+| 機密不可讀 | `sensitive_read` | 讀取 SSH 金鑰、雲端憑證、`.env` 等一律拒絕 | `.ctem/hooks/ctem_hooks/paths.py` `check_read` |
+| 白話說明標頭 | — | 掃描（L2）與攻擊／未分類（L3）指令若缺少填好的 `# CTEM-EXPLAIN` 標頭即拒絕 | `.ctem/hooks/ctem_hooks/explain.py` `parse_header` |
+| 同意分級 | `grant_recorded` | L2 每個類別每個階段詢問一次，且只有在 CLI 記錄你核准後才記住；L3 每次詢問；核准不會延續到其他 run 或聊天工作階段 | `.ctem/hooks/ctem_hooks/grants.py` `confirm` |
+| 失敗即拒絕 | `hook_error`, `hook_timeout`, `permission_fallthrough` | hook 錯誤、錯誤的輸入、超過 hook 時間預算、找不到 `python3`，或落到 `permissionRequest` 後備，都會拒絕 | `.ctem/hooks/ctem_hook.py` `_watchdog` |
+| 帳本寫入 | — | `scripts/ctem-ledger.py` 拒絕任何會引入 schema、引用、同意、不可變性或快照鏈問題的修改；`snapshot` 會執行該階段驗收，失敗就不寫入 | `scripts/ctem-ledger.py` `save` |
+| 寫入後的帳本回饋 | `ledger_validation` | 工具呼叫改變 `ledger.json` 後，問題會回傳給 agent（只是回饋，不阻擋） | `.ctem/hooks/ctem_hooks/ledger_checks.py` `validate_if_changed` |
+| 停止閘門 | `gate_block`, `gate_override` | `ctem-state.md` 把 Discovery、Validation 或 Mobilization 標為 `completed`，或出現新快照時，該階段驗收未通過前 agent 不能停止；同一組問題被擋 `CTEM_GATE_RETRIES`（預設 2）次後允許停止並記錄 `gate_override` | `.ctem/hooks/ctem_hooks/registration_gate.py` `check_on_stop` |
+| 啟動器強化 | `session_header` | 拒絕全面核准參數與 `COPILOT_ALLOW_ALL`、固定推理強度、隔離 `COPILOT_HOME`、將防護檔案設為唯讀、執行預檢 | `scripts/ctem-copilot.sh` `DENY_ARGS` |
+<!-- enforced-guards:end -->
+
+帳本檢查只證明引用可解析（證據檔與行號範圍存在、同意事件確實被記錄且指向同一服務），**不**證明被引用的內容支持該結論。
+
+### (b) 只是指引（寫在 prompt、skill 與 instructions 中）
+
+模型被要求遵守，但沒有程式檢查：直接呼叫 skill 時的五階段順序、回溯檢查與最多 3 次回溯、Phase Skip／Override Policy 與 Field Completion Policy、`ctem-state.md` 的內容與版面（hook 只讀取其中的 `Session ID` 列、`Current Phase` 列與 Phase Status 表）、詢問同意前在對話中的白話說明、報告產生與資產登錄格式、評分與優先排序方法、修復建議，以及回覆語言。來源：`.github/prompts/ctem-flow.prompt.md`、`.github/agents/ctem-flow.agent.md`、`.github/instructions/`、`.github/skills/`。
+
+### (c) 需要人的判斷
+
+- 你是否獲授權評估該目標，以及範圍鎖要放什麼。
+- 每一次核准：先讀 `CTEM-EXPLAIN` 說明與指令再核准。VS Code 的 Permissions 請保持 **Manual**；自動核准可能略過 hook 的詢問。
+- 證據是否真的支持 `verified` 或 `ruled-out` 的結論（抽樣稽核），以及優先排序與修復建議是否符合你的環境。
+- 風險接受（`accept-gap`、動員階段的風險接受）與分享內容：帳本、證據與報告離開你的電腦前請先檢視。
+
 ## 資料存放位置
 
-`ctem-state.md`（工作階段狀態）、`.ctem/ledger.json` 與 `.ctem/evidence/`（發現與原始掃描輸出，已被 git 忽略）、`.ctem/telemetry/`（hook 決策，已被 git 忽略）、`reports/sessions/` 與 `reports/assets/`（報告與資產檔案）。詳見 [docs/getting-started.zh-TW.md](docs/getting-started.zh-TW.md#6-資料存放位置)。
+`ctem-state.md`（工作階段狀態）、`.ctem/ledger.json` 與 `.ctem/evidence/`（發現與原始掃描輸出，已被 git 忽略）、`.ctem/telemetry/`（hook 決策，已被 git 忽略）、`reports/sessions/` 與 `reports/assets/`（報告與資產檔案）。詳見 [docs/getting-started.md](docs/getting-started.md#6-where-things-are-stored)（英文）。
 
 ## 資料處理提醒
 
@@ -151,8 +194,10 @@ ctem-kit/
 ## 執行測試
 
 ```bash
-for t in tests/hooks/test_*.py; do python3 "$t" || break; done
+python3 -m unittest discover -s tests/hooks
 ```
+
+CI（`.github/workflows/tests.yml`）執行同一個指令。`tests/hooks/test_docs_consistency.py` 會在本 README、指南或 instructions 提到程式中不存在的檔案、指令、參數、環境變數或防護時失敗。
 
 ## 回溯機制
 
@@ -181,7 +226,7 @@ for t in tests/hooks/test_*.py; do python3 "$t" || break; done
 
 ### 為階段技能新增細節
 
-編輯 `.github/skills/ctem-<phase>/` 下對應的 `SKILL.md` 檔案。標有 `<!-- TODO -->` 的技能是等待完整提示實作的預留位置。
+編輯 `.github/skills/ctem-<phase>/` 下對應的 `SKILL.md` 檔案。
 
 ### 新增參考資料
 
