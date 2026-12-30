@@ -223,6 +223,18 @@ class Policy(Base):
         finally:
             del os.environ["CTEM_SENSITIVE_READ_EXTRA"]
 
+    def test_f33c_script_files_always_need_consent(self):
+        script = os.path.join(self.tmp, "clean.py")
+        with open(script, "w") as f:
+            f.write("print('hello')\n")
+        for c in ("python3 %s" % script, "python3 -m http.server"):
+            d, why = self.decision(c)
+            self.assertEqual(d, "deny", c)
+            self.assertIn("CTEM-EXPLAIN", why)
+            self.assertEqual(self.decision(EXPLAIN + c)[0], "ask", c)
+        self.assertEqual(self.decision("python3 -c 'print(1)'")[0], "allow")
+        self.assertEqual(self.decision("python3 -m json.tool x.json")[0], "allow")
+
     def test_f34_ledger_helper_subcommands_are_classified(self):
         for sub in ("init --session S-1 --host 10.0.0.5", "supersede --id H-001 --reason r", "archive", "snapshot --phase Discovery"):
             d, why = self.decision("python3 scripts/ctem-ledger.py %s" % sub)

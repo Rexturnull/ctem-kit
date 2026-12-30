@@ -114,7 +114,7 @@
     },
     "code_exec": {
       "level": 1,
-      "note": "Upgraded to L3 when a static scan of the code finds risky patterns or the code cannot be read",
+      "note": "Inline code (-c/-e, heredoc) is L1 unless a static scan finds risky patterns or it cannot be read (then L3). Script files and -m modules (except json.tool) are always L3.",
       "names": ["python", "python3", "node", "perl", "ruby", "php", "lua"]
     },
     "credential_attack": {

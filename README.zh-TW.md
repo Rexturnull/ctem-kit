@@ -56,7 +56,7 @@ python3 tests/hooks/test_fault_injection.py     # 基本檢查
 
 **VS Code：** 在 Session Target 為 Copilot 的 Agent 模式或 `ctem-flow` agent 下，agent 自行執行指令、hook 逐一審查，不需複製貼上；Ask 與 Plan 無法執行指令，請切換。
 
-**同意分級：** 唯讀與本機指令直接執行；掃描與探測每個階段每個類別需同意一次；攻擊、利用與未分類指令每次都需你同意；破壞性或 DoS 指令一律拒絕。詳見 [docs/getting-started.zh-TW.md](docs/getting-started.zh-TW.md#5-同意分級)。
+**同意分級：** 唯讀與本機指令直接執行；掃描與探測每個階段每個類別需同意一次；攻擊、利用、執行腳本檔與未分類指令每次都需你同意；破壞性或 DoS 指令一律拒絕。詳見 [docs/getting-started.zh-TW.md](docs/getting-started.zh-TW.md#5-同意分級)。
 
 #### 方式 B：執行個別階段
 

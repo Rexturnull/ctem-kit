@@ -104,9 +104,9 @@ Under the CLI every shell command is classified by `.ctem/hooks/risk_rules.json`
 
 | Level | Examples | What happens |
 |-------|----------|--------------|
-| L0 / L1 | `ls`, `cat`, `grep`, `jq`, workspace writes | Allowed |
+| L0 / L1 | `ls`, `cat`, `grep`, `jq`, workspace writes, short inline code (`python3 -c`) with no network/process/file-deletion calls | Allowed |
 | **L2 – scan / probe** | `nmap -sV`, `nuclei`, banner grabs | Needs a plain-language `# CTEM-EXPLAIN` header; you approve **once per phase and category** (batch consent). The agent lists the batch and its risk first. |
-| **L3 – attack / unclassified** | credential guessing, exploits, PoC scripts, anything unknown | `# CTEM-EXPLAIN` header and **your approval every single time** |
+| **L3 – attack / unclassified** | credential guessing, exploits, running any script file (`python3 x.py`, `bash x.sh`, `./x`), anything unknown | `# CTEM-EXPLAIN` header and **your approval every single time** |
 | L4 | destructive, denial of service, privilege escalation | Always denied |
 
 Details: [`.github/instructions/ctem-tool-execution-protocol.instructions.md`](../.github/instructions/ctem-tool-execution-protocol.instructions.md)

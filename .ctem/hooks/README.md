@@ -24,7 +24,7 @@ parse the command (strict bash subset, anything unparseable is denied) -> path p
 |-------|----------|--------|
 | L0/L1 | read-only, local processing | allow |
 | L2 | port/service scans, probes | require `# CTEM-EXPLAIN`, ask; approval is remembered per class and phase |
-| L3 | credential attacks, exploits, unclassified | require `# CTEM-EXPLAIN`, ask every time |
+| L3 | credential attacks, exploits, script files (`python3 x.py`, `bash x.sh`, `./x`), unclassified | require `# CTEM-EXPLAIN`, ask every time |
 | L4 | destructive, DoS, privilege | deny |
 
 Hooks never emit allow/ask for anything on the `--deny-tool` list (a hook allow would override it). `permissionRequest`

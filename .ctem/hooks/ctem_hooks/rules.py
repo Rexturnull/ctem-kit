@@ -343,15 +343,16 @@ def _classify_code(eff, rules, cwd, read_text, spec):
     data = rules.data
     flags = data["code_interp_flags"].get(name, [])
     code = None
-    why = None
     if texts and texts[0] in ("--version", "-V", "-v"):
         return Verdict(0, "read_only", False)
     for k, t in enumerate(texts):
         if t in flags and k + 1 < len(texts):
             if eff.args[k + 1].dynamic:
                 return Verdict(3, "code_exec_risky", False, "inline code built dynamically")
-            if t == "-m" and texts[k + 1] in ("json.tool",):
-                return Verdict(1, "code_exec", False, "json.tool")
+            if t == "-m":
+                if texts[k + 1] in ("json.tool",):
+                    return Verdict(1, "code_exec", False, "json.tool")
+                return Verdict(3, "script_file", False, "runs module " + texts[k + 1])
             code = texts[k + 1]
             break
     if code is None:
@@ -359,9 +360,9 @@ def _classify_code(eff, rules, cwd, read_text, spec):
         script = next((t for t in texts if not t.startswith("-")), None)
         if bodies and not script:
             code = "\n".join(bodies)
-        elif script and read_text is not None:
-            code = read_text(script, cwd)
-            why = "script file"
+        elif script:
+            # Static scans of files are easy to evade, so running any script file always needs the user's consent.
+            return Verdict(3, "script_file", False, "runs script file " + script)
         elif not texts:
             raise Deny("interpreter reading code from stdin cannot be verified", 4, "unparseable")
     if code is None:
@@ -370,4 +371,4 @@ def _classify_code(eff, rules, cwd, read_text, spec):
     hits = [p for p in data["code_risky_patterns"] if p.lower() in low]
     if hits:
         return Verdict(3, "code_exec_risky", False, "code uses: " + ", ".join(hits[:4]))
-    return Verdict(1, "code_exec", False, why)
+    return Verdict(1, "code_exec", False)

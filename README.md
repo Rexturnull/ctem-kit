@@ -54,7 +54,7 @@ python3 tests/hooks/test_fault_injection.py     # sanity check
    ```
 4. The flow controller reads `ctem-state.md`, guides you through all five phases, handles transitions and manages backtracking
 
-**Consent tiers (CLI mode):** read-only and local commands run freely; scans and probes need one approval per phase and category; attacks, exploits and unclassified commands need your approval every time; destructive or DoS commands are always denied. See [docs/getting-started.md](docs/getting-started.md#5-consent-tiers).
+**Consent tiers (CLI mode):** read-only and local commands run freely; scans and probes need one approval per phase and category; attacks, exploits, script files and unclassified commands need your approval every time; destructive or DoS commands are always denied. See [docs/getting-started.md](docs/getting-started.md#5-consent-tiers).
 
 #### Option B: Run Individual Phases
 
