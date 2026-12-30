@@ -8,10 +8,16 @@ reports/
 ├── sessions/              ← 輪次報告：每輪 CTEM 一份
 │   ├── TEMPLATE.md
 │   └── 2026-03-29-S001.md （範例）
-└── assets/                ← 資產檔案：每台機器一份，長期追蹤
-    ├── TEMPLATE.md
-    └── 10.0.0.1.md        （範例）
+├── assets/                ← 資產檔案：每台機器一份，長期追蹤
+│   ├── TEMPLATE.md
+│   └── 10.0.0.1.md        （範例）
+└── export/                ← 你檢視過、決定要分享的報告（唯一會被 git add 收錄的報告資料夾）
 ```
+
+## 私有資料與可分享的報告
+
+`sessions/` 與 `assets/` 內除了 `TEMPLATE.md` 以外的檔案含有目標資料，在工作區的 `.gitignore` 中被忽略，`git add` 不會收錄。
+要分享某份報告時，自己先檢視並去除敏感內容，再把它複製到 `export/`；只有 `export/` 內的檔案會被版本控制。
 
 ## 兩層資料模型
 

@@ -2,7 +2,7 @@
 
 一個以 GitHub Copilot 技能與提示自動化 **Gartner CTEM（持續威脅暴露管理）** 五階段流程的工具組，並提供給 Copilot CLI 使用的選用防護層（指令審查 hook、範圍鎖、觀察—假設帳本）。
 
-這是通用型工具組：下載後，對你已獲授權評估的目標執行 `/ctem-flow` 即可。可在一般 Linux 或 macOS 環境使用，Kali 只是選用環境之一。
+這是通用型工具組：下載後，從它建立一個專用工作區，對你已獲授權評估的目標執行 `/ctem-flow` 即可。可在一般 Linux 或 macOS 環境使用，Kali 只是選用環境之一。
 
 **完整指南（英文）：[docs/getting-started.md](docs/getting-started.md)**
 
@@ -20,7 +20,7 @@ CTEM（Continuous Threat Exposure Management，持續威脅暴露管理）是 Ga
 
 | 層級 | 元件 | 用途 |
 |------|------|------|
-| 全域規則 | `copilot-instructions.md` | 回覆語言規則（在此資料夾的每次對話自動載入） |
+| 工作區說明 | `copilot-instructions.md` | 告訴工作區內每個對話這是受防護的 CTEM 工作區（不含 CTEM 規則） |
 | 流程控制 | `/ctem-flow`（prompt） | 工作階段生命週期、階段轉換、回溯檢查、報告產生 |
 | 階段執行 | `/ctem-*`（skills） | 獨立的階段專屬分析邏輯 |
 | 狀態治理 | `ctem-state-protocol.instructions.md` | `ctem-state.md` 的讀寫格式規則（存取狀態檔時自動載入） |
@@ -35,19 +35,25 @@ CTEM（Continuous Threat Exposure Management，持續威脅暴露管理）是 Ga
 - Python 3.9+（僅標準函式庫）、`git`、`bash`
 - 選用掃描工具：`nmap`、`nuclei`
 
-### 安裝
+### 安裝：建立專用工作區
+
+kit 的 checkout 是原始碼；實際作業在另外由它建立的工作區進行。防護只在工作區內生效，kit checkout 本身不會啟用。
 
 ```bash
-git clone https://github.com/Rexturnull/ctem-kit.git my-assessment && cd my-assessment
-python3 tests/hooks/test_fault_injection.py     # 基本檢查
+git clone https://github.com/Rexturnull/ctem-kit.git
+python3 -m unittest discover -s ctem-kit/tests/hooks       # kit 基本檢查
+python3 ctem-kit/scripts/ctem-init-workspace.py ~/ctem/my-assessment
+cd ~/ctem/my-assessment
 ```
+
+`ctem-init-workspace.py` 會把 hook、腳本、prompt、agent、skill、instructions 與範本複製到新資料夾，並寫入讓私有執行資料不進 git 的 `.gitignore`。保留 kit checkout 以便日後升級：`python3 ctem-kit/scripts/ctem-init-workspace.py --upgrade ~/ctem/my-assessment`（見 [docs/upgrade.md](docs/upgrade.md)，英文，也涵蓋舊版 in-repo 版面的工作區）。
 
 ### 使用方式
 
 #### 方式 A：引導式流程（推薦）
 
-1. 鎖定你獲授權測試的範圍（CLI 模式）：`scripts/ctem-scope-lock.py --target 192.0.2.10 --ports 22,80,443`
-2. 啟動受防護的工作階段：`CTEM_AGENT=ctem-flow scripts/ctem-copilot.sh`（或在 VS Code Copilot Chat 開啟此資料夾）
+1. 在工作區內鎖定你獲授權測試的範圍：`scripts/ctem-scope-lock.py --target 192.0.2.10 --ports 22,80,443`
+2. 啟動受防護的工作階段：`CTEM_AGENT=ctem-flow scripts/ctem-copilot.sh`（或在 VS Code Copilot Chat 開啟工作區資料夾）
 3. 輸入：
    ```
    /ctem-flow Start a new CTEM session for target 192.0.2.10
@@ -94,41 +100,56 @@ python3 tests/hooks/test_fault_injection.py     # 基本檢查
 | 覆寫建議 | `/ctem-flow 跳到 Mobilization` |
 | 工作階段摘要 | `/ctem-flow 摘要` |
 
+## 專用工作區（預設）
+
+每個評估環境使用一個由 `scripts/ctem-init-workspace.py` 建立的資料夾，裡面不放其他東西。
+
+- **為什麼不放進既有專案？** `.github/hooks/ctem.json` 的 hook 會審查資料夾內每個 agent 對話的每次工具呼叫，不只 CTEM 對話：未知工具被拒絕、掃描與執行腳本需要核准、寫入 `scripts/` 或 `.github/hooks/` 被拒絕，且需要範圍鎖。該專案的一般寫程式對話也會受這些規則影響。因此安裝程式拒絕非空資料夾；不支援手動嵌入。
+- **回覆語言。** CTEM 流程以繁體中文回覆。這條規則只寫在 `ctem-flow` agent、`/ctem-flow` prompt 與 `ctem-*` skill 中；`copilot-instructions.md` 沒有語言規則，其他對話維持原本語言。要改 CTEM 的回覆語言，修改 `workspace-template/` 中這些檔案的「Reply Language」一行，再升級工作區。
+- **kit checkout 不是工作區。** 它沒有 hook 設定，所以開發 kit 時不受防護，`scripts/ctem-copilot.sh` 也拒絕在那裡啟動。工作區內沒有任何環境變數或開關可以關閉防護。
+
+工作區內的分類：
+
+| 類型 | 路徑 | 一般 `git add` |
+|------|------|----------------|
+| kit 檔案與空白範本（來自 kit；`--upgrade` 會更新） | `.github/`、`.ctem/hooks/`、`.ctem/schema/`、`.ctem/templates/`、`.ctem/scope.lock.example.json`、`scripts/`、`reports/README.md`、`reports/*/TEMPLATE.md`、`.ctem/workspace.json` | 會加入 |
+| 私有執行資料（目標資料、同意紀錄） | `ctem-state.md`、`.ctem/ledger.json*`、`.ctem/evidence/`、`.ctem/telemetry/`、`.ctem/scope.lock.json`、`reports/sessions/`、`reports/assets/`、`.ctem/upgrade-backup/` | 忽略 |
+| 你檢視過並決定分享的報告 | `reports/export/` | 會加入 |
+
 ## 專案結構
+
+kit 儲存庫：
 
 ```
 ctem-kit/
-├── .github/
-│   ├── copilot-instructions.md          # 回覆語言規則
-│   ├── instructions/
-│   │   └── ctem-state-protocol.instructions.md  # 狀態檔案讀寫格式規則
-│   ├── prompts/
-│   │   └── ctem-flow.prompt.md          # 流程控制器（工作階段生命週期、回溯、報告）
-│   └── skills/
-│       ├── ctem-1-scoping/SKILL.md        # 階段 1：範圍界定
-│       ├── ctem-2-discovery/SKILL.md      # 階段 2：發現
-│       ├── ctem-3-prioritization/SKILL.md # 階段 3：優先排序
-│       ├── ctem-4-validation/SKILL.md     # 階段 4：驗證
-│       └── ctem-5-mobilization/SKILL.md   # 階段 5：動員
-├── reports/
-│   ├── README.md                        # 報告目錄說明
-│   ├── sessions/
-│   │   └── TEMPLATE.md                  # 每輪工作階段報告範本
-│   └── assets/
-│       └── TEMPLATE.md                  # 每台機器資產檔案範本
-├── .ctem/                               # Hook、帳本 schema、範圍鎖（Copilot CLI 防護層）
-├── scripts/                             # ctem-copilot.sh 啟動器、ctem-scope-lock.py、ctem-ledger.py
-├── tests/hooks/                         # Hook 與帳本測試
-├── docs/                                # getting-started.md（含 .zh-TW 中文版）
-├── ctem-state.md                        # 工作階段狀態追蹤（AI 管理）
-└── README.md                            # 英文說明文件
+├── workspace-template/                  # 只存在於使用者工作區的檔案
+│   ├── .github/
+│   │   ├── copilot-instructions.md      # 工作區說明（無 CTEM 規則、無語言規則）
+│   │   ├── hooks/ctem.json              # 註冊防護（只在工作區內生效）
+│   │   ├── agents/ctem-flow.agent.md    # ctem-flow 自訂 agent
+│   │   ├── instructions/                # 狀態、工具執行、hook 說明與報告規則
+│   │   ├── prompts/ctem-flow.prompt.md  # 流程控制器
+│   │   └── skills/ctem-*/SKILL.md       # 階段 1-5 skill
+│   ├── .ctem/templates/ctem-state.md    # 空白工作階段狀態
+│   ├── .ctem/scope.lock.example.json    # 範圍鎖格式
+│   ├── reports/                         # 報告範本與 export/ 資料夾
+│   ├── .gitignore                       # 讓私有執行資料不進 git
+│   └── README.md                        # 工作區簡短說明
+├── .ctem/hooks/                         # Hook 程式與風險規則（唯一來源；複製到工作區）
+├── .ctem/schema/                        # 帳本 schema（複製到工作區）
+├── scripts/                             # ctem-init-workspace.py，以及會被複製的 ctem-copilot.sh、ctem-scope-lock.py、ctem-ledger.py
+├── tests/hooks/                         # Hook、帳本、工作區與文件測試
+├── .github/workflows/tests.yml          # CI
+└── docs/                                # getting-started.md、vscode-hooks.md、upgrade.md
 ```
+
+工作區的版面與 `workspace-template/` 相同，再加上 `.ctem/hooks/`、`.ctem/schema/` 與 `scripts/` 中的三個執行腳本，因此以路徑表示的防護規則（例如 `scripts/**`、`.github/hooks/**`）在工作區內照樣適用。
 
 ### 檔案角色說明
 
 | 檔案 | 角色 | 使用者 |
 |------|------|--------|
-| `copilot-instructions.md` | 只有回覆語言規則；CTEM 規則寫在 flow prompt、agent 與 instructions。 | AI（自動載入） |
+| `copilot-instructions.md` | 工作區簡短說明；CTEM 規則與回覆語言寫在 flow prompt、agent、skill 與 instructions。 | AI（自動載入） |
 | `ctem-state-protocol.instructions.md` | 狀態檔案格式規則：如何讀寫 `ctem-state.md`、先決條件檢查。不包含回溯邏輯或報告時機。 | AI（存取 `ctem-state.md` 時自動載入） |
 | `ctem-flow.prompt.md` | 流程控制器：工作階段生命週期、階段轉換、回溯檢查、啟動保護、報告產生。唯一入口。 | 使用者透過 `/ctem-flow` 呼叫 |
 | `ctem-1-scoping/SKILL.md` | 階段 1 邏輯。定義範圍、盤點資產、繪製攻擊面。 | 使用者透過 `/ctem-1-scoping` 呼叫 |
@@ -136,7 +157,7 @@ ctem-kit/
 | `ctem-3-prioritization/SKILL.md` | 階段 3 邏輯。評分和排序暴露。 | 使用者透過 `/ctem-3-prioritization` 呼叫 |
 | `ctem-4-validation/SKILL.md` | 階段 4 邏輯。透過三模組方法驗證可利用性（推理 / 生成 / 解析）。 | 使用者透過 `/ctem-4-validation` 呼叫 |
 | `ctem-5-mobilization/SKILL.md` | 階段 5 邏輯。產生修復計畫並追蹤修復進度。 | 使用者透過 `/ctem-5-mobilization` 呼叫 |
-| `ctem-state.md` | 即時工作階段狀態。追蹤已完成階段、發現摘要和回溯歷史。啟動新工作階段時重置（含保護機制）。 | AI 讀寫；使用者可檢視 |
+| `ctem-state.md` | 即時工作階段狀態（私有、被 git 忽略）。追蹤已完成階段、發現摘要和回溯歷史。啟動新工作階段時以 `.ctem/templates/ctem-state.md` 重置（含保護機制）。 | AI 讀寫；使用者可檢視 |
 | `reports/sessions/TEMPLATE.md` | 輪次報告範本。每輪 CTEM 完成後複製並填寫。 | AI 產生；使用者可檢視 |
 | `reports/assets/TEMPLATE.md` | 資產檔案範本。每台機器一份，五階段全部完成後建立/更新。 | AI 更新；使用者可檢視 |
 
@@ -146,7 +167,7 @@ ctem-kit/
 
 ### (a) 由程式強制
 
-在受防護的工作階段中成立（啟動器 `scripts/ctem-copilot.sh`，或 VS Code 的 Agent／`ctem-flow`、Session Target 為 Copilot 且 repo hook 生效）。**代碼／事件** 欄是該防護記錄的拒絕原因代碼或 telemetry 事件（`.ctem/telemetry/<run>/telemetry.jsonl`）；`—` 表示只顯示訊息。
+在受防護的工作階段中成立（啟動器 `scripts/ctem-copilot.sh`，或 VS Code 的 Agent／`ctem-flow`、Session Target 為 Copilot，且位於 `scripts/ctem-init-workspace.py` 建立的工作區內）。**代碼／事件** 欄是該防護記錄的拒絕原因代碼或 telemetry 事件（`.ctem/telemetry/<run>/telemetry.jsonl`）；`—` 表示只顯示訊息。
 
 <!-- enforced-guards:start -->
 | 防護 | 代碼／事件 | 效果 | 實作位置 |
@@ -167,6 +188,7 @@ ctem-kit/
 | 帳本寫入 | — | `scripts/ctem-ledger.py` 拒絕任何會引入 schema、引用、同意、不可變性或快照鏈問題的修改；`snapshot` 會執行該階段驗收，失敗就不寫入 | `scripts/ctem-ledger.py` `save` |
 | 寫入後的帳本回饋 | `ledger_validation` | 工具呼叫改變 `ledger.json` 後，問題會回傳給 agent（只是回饋，不阻擋） | `.ctem/hooks/ctem_hooks/ledger_checks.py` `validate_if_changed` |
 | 停止閘門 | `gate_block`, `gate_override` | `ctem-state.md` 把 Discovery、Validation 或 Mobilization 標為 `completed`，或出現新快照時，該階段驗收未通過前 agent 不能停止；同一組問題被擋 `CTEM_GATE_RETRIES`（預設 2）次後允許停止並記錄 `gate_override` | `.ctem/hooks/ctem_hooks/registration_gate.py` `check_on_stop` |
+| 工作區內一律啟用 | — | 沒有任何環境變數或開關能關閉 hook 或替換風險規則；kit 原始碼目錄本身不註冊任何 hook | `.ctem/hooks/ctem_hooks/common.py` `rules_path` |
 | 啟動器強化 | `session_header` | 拒絕全面核准參數與 `COPILOT_ALLOW_ALL`、固定推理強度、隔離 `COPILOT_HOME`、將防護檔案設為唯讀、執行預檢 | `scripts/ctem-copilot.sh` `DENY_ARGS` |
 <!-- enforced-guards:end -->
 
@@ -185,11 +207,11 @@ ctem-kit/
 
 ## 資料存放位置
 
-`ctem-state.md`（工作階段狀態）、`.ctem/ledger.json` 與 `.ctem/evidence/`（發現與原始掃描輸出，已被 git 忽略）、`.ctem/telemetry/`（hook 決策，已被 git 忽略）、`reports/sessions/` 與 `reports/assets/`（報告與資產檔案）。詳見 [docs/getting-started.md](docs/getting-started.md#6-where-things-are-stored)（英文）。
+在工作區內，`ctem-state.md`（工作階段狀態）、`.ctem/ledger.json` 與 `.ctem/evidence/`（發現與原始掃描輸出）、`.ctem/telemetry/`（hook 決策）、`reports/sessions/` 與 `reports/assets/`（報告與資產檔案）都是私有資料並被 git 忽略；`reports/export/` 放你決定分享的報告。詳見 [docs/getting-started.md](docs/getting-started.md#6-where-things-are-stored)（英文）。
 
 ## 資料處理提醒
 
-代理看到的所有內容，包括掃描輸出、服務 banner 與帳本紀錄，都會作為對話的一部分送到 Copilot 模型。請只對你已獲授權評估的目標使用本工具組，並把範圍鎖定收緊；`.ctem/`、`ctem-state.md` 與 `reports/` 視為敏感資料：含目標資料的部分已被 git 忽略，但不提交、不外流仍是你的責任。
+代理看到的所有內容，包括掃描輸出、服務 banner 與帳本紀錄，都會作為對話的一部分送到 Copilot 模型。請只對你已獲授權評估的目標使用本工具組，並把範圍鎖定收緊；`.ctem/`、`ctem-state.md` 與 `reports/` 視為敏感資料：工作區的 `.gitignore` 讓私有部分不會被一般 `git add` 加入，但 `git add -f`、git 已追蹤的檔案以及你另外複製的副本仍是你的責任。把報告複製到 `reports/export/` 前請先檢視內容。
 
 ## 執行測試
 
@@ -226,7 +248,7 @@ CI（`.github/workflows/tests.yml`）執行同一個指令。`tests/hooks/test_d
 
 ### 為階段技能新增細節
 
-編輯 `.github/skills/ctem-<phase>/` 下對應的 `SKILL.md` 檔案。
+在 kit 中編輯 `workspace-template/.github/skills/ctem-<phase>/` 下對應的 `SKILL.md`，再執行 `scripts/ctem-init-workspace.py --upgrade <工作區>`（以下路徑都在 `workspace-template/` 內）。
 
 ### 新增參考資料
 

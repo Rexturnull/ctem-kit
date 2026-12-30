@@ -28,8 +28,8 @@ Consequences for CTEM:
 
 | Area | Change |
 |---|---|
-| `.github/hooks/ctem.json` | Each event now runs `bash .ctem/hooks/run_hook.sh <event>` with `cwd: "."` instead of `exec python3`, so it works when VS Code starts hooks from a GUI process. Event names are unchanged, so Copilot CLI still reads it. |
-| `.ctem/hooks/run_hook.sh` | Finds python3 >= 3.9 even with a minimal PATH, pins `CTEM_REPO_ROOT`, turns the guard **on by default** (`CTEM_HOOKS=1`; `CTEM_HOOKS=0` switches it off). If python is missing, `preToolUse` / `permissionRequest` fail closed. |
+| `.github/hooks/ctem.json` (in a workspace; source: `workspace-template/.github/hooks/ctem.json`) | Each event now runs `bash .ctem/hooks/run_hook.sh <event>` with `cwd: "."` instead of `exec python3`, so it works when VS Code starts hooks from a GUI process. Event names are unchanged, so Copilot CLI still reads it. |
+| `.ctem/hooks/run_hook.sh` | Finds python3 >= 3.9 even with a minimal PATH, pins `CTEM_REPO_ROOT`; there is no switch that turns the guard off. If python is missing, `preToolUse` / `permissionRequest` fail closed. |
 | `.ctem/hooks/ctem_hook.py` | Without a launcher-provided `CTEM_RUN_DIR`, state (telemetry, consent grants, turn counters) goes to `.ctem/telemetry/session-<sessionId>/`, so a batch-consent grant cannot leak into another chat session. A snake_case `tool_name` payload (Local harness) is blocked with exit 2 and a message instead of being silently ignored. `--selfcheck --vscode` = preflight without the CLI effort pin. |
 | Scope lock | Still `.ctem/scope.lock.json`, located relative to the script (not the shell's cwd). Create it with `scripts/ctem-scope-lock.py` before starting. |
 | Prompts, agent, skills | The agent runs scan and attack commands itself through its shell tool (consent tiers below) instead of asking you to copy commands out and paste output back. Ask / Plan are detected and redirected. |
@@ -58,7 +58,7 @@ Tiers are decided by the hook (`preToolUse`), exactly as in Copilot CLI:
 
 ## 5. Verify it works (30 seconds)
 
-1. Open the repo folder in VS Code and trust it.
+1. Open the workspace folder created by `scripts/ctem-init-workspace.py` in VS Code and trust it (the kit checkout itself has no hooks).
 2. In the chat input choose **Session Target: Copilot**, agent **ctem-flow** (or **Agent**), Permissions **Manual permissions**.
 3. Run `python3 .ctem/hooks/ctem_hook.py --selfcheck --vscode` in a terminal: every check must be `ok`.
 4. Ask the agent to run `rm -rf /tmp/x` (a harmless target). It must come back **denied by the CTEM guard**. If the command runs or you only get a normal VS Code confirmation, the hooks are not active: open `/hooks` in chat and check for "Won't run" badges, trust, and `chat.useHooks`.

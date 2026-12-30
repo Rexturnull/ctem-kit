@@ -4,7 +4,8 @@
 Usage: ctem_hook.py <pre|perm|post|postfail|prompt|stop|start|end|substart|substop|notify>
        ctem_hook.py --selfcheck [--require-scope | --vscode]
 
-Runs under Copilot CLI (via scripts/ctem-copilot.sh) and under VS Code's Copilot harness (via run_hook.sh); both send the
+Runs in a CTEM workspace (created by scripts/ctem-init-workspace.py) under Copilot CLI and VS Code's Copilot harness, through
+.github/hooks/ctem.json and run_hook.sh; both send the
 same camelCase payloads. Without a launcher-provided CTEM_RUN_DIR, state is kept per session id so grants never leak
 from one chat session into another.
 
@@ -63,9 +64,8 @@ def main(argv):
         return selfcheck.run(require_scope="--require-scope" in argv or "--vscode" in argv, pin_effort="--vscode" not in argv)
     if len(argv) > 1 and argv[1] == "--header":
         return _session_header()
-    # Only sessions started by scripts/ctem-copilot.sh are guarded; others fall through to normal CLI permissions.
-    if os.environ.get("CTEM_HOOKS") != "1":
-        return 0
+    # Every call is reviewed: the hooks run only where a workspace's .github/hooks/ctem.json registers them, and nothing
+    # in the environment can switch them off.
     event = argv[1] if len(argv) > 1 else ""
     from ctem_hooks import handlers
     fn = handlers.HANDLERS.get(event)

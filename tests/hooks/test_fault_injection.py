@@ -5,6 +5,7 @@ Every test drives the real entry point as a subprocess with a fresh temp run dir
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,7 @@ import unittest
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 HOOK = os.path.join(REPO, ".ctem", "hooks", "ctem_hook.py")
 MERGE = os.path.join(REPO, ".ctem", "hooks", "ctem_merge.py")
+INIT = os.path.join(REPO, "scripts", "ctem-init-workspace.py")
 EXPLAIN = (
     "# CTEM-EXPLAIN\n# WHAT: scan one port on the local test machine\n"
     "# WHY: find out which services are reachable\n# RISK: low, a single probe is sent\n"
@@ -20,6 +22,15 @@ EXPLAIN = (
 )
 SCOPE = {"version": 1, "session_id": "t", "locked_at": "2000-01-01T00:00:00Z",
          "targets": ["192.0.2.0/28", "lab.example.test"], "ports": ["22", "80", "8000-8100"]}
+
+
+def make_workspace(case):
+    """A fresh workspace from scripts/ctem-init-workspace.py; the guards are configured only there."""
+    parent = tempfile.mkdtemp(prefix="ctem-ws-")
+    case.addCleanup(shutil.rmtree, parent, True)
+    ws = os.path.join(parent, "ws")
+    subprocess.run([sys.executable, INIT, ws], check=True, capture_output=True, text=True)
+    return ws
 
 
 class Base(unittest.TestCase):
@@ -41,10 +52,10 @@ class Base(unittest.TestCase):
 
     def env(self, **extra):
         e = dict(os.environ, CTEM_RUN_DIR=self.run_dir, CTEM_SCOPE_LOCK=self.lock, CTEM_REPO_ROOT=REPO,
-                 COPILOT_HOME=self.home, CTEM_STATE_FILE=self.state, CTEM_HOOKS="1")
+                 COPILOT_HOME=self.home, CTEM_STATE_FILE=self.state)
         e.pop("COPILOT_ALLOW_ALL", None)
+        e.pop("CTEM_HOOKS", None)
         e.update(extra)
-        e = {k: v for k, v in e.items() if not (k == "CTEM_HOOKS" and v == "")}
         return e
 
     def hook(self, event, payload, stdin=None, **env):
@@ -132,11 +143,12 @@ class FailClosed(Base):
         self.assertEqual(len(ids), 12)
 
     def test_f10_selfcheck_requires_scope(self):
+        ws = make_workspace(self)
         os.rename(self.lock, self.lock + ".gone")
         p = subprocess.run([sys.executable, HOOK, "--selfcheck", "--require-scope"], capture_output=True, text=True,
-                           env=self.env())
+                           env=self.env(CTEM_REPO_ROOT=ws))
         self.assertEqual(p.returncode, 1)
-        p = subprocess.run([sys.executable, HOOK, "--selfcheck"], capture_output=True, text=True, env=self.env())
+        p = subprocess.run([sys.executable, HOOK, "--selfcheck"], capture_output=True, text=True, env=self.env(CTEM_REPO_ROOT=ws))
         self.assertEqual(p.returncode, 0, p.stdout)
 
 
@@ -336,21 +348,22 @@ class Merge(Base):
 
 
 class Launcher(Base):
-    def test_f29_unset_ctem_hooks_gives_no_decision_and_no_record(self):
-        for event in ("pre", "perm", "post", "stop"):
-            p = subprocess.run([sys.executable, HOOK, event], input=json.dumps(
-                {"toolName": "bash", "toolArgs": {"command": "rm -rf x"}, "toolCallId": "z"}),
-                capture_output=True, text=True, env=self.env(CTEM_HOOKS=""), timeout=30)
-            self.assertEqual((p.returncode, p.stdout.strip()), (0, ""), event)
-        self.assertEqual(self.events(), [])
+    def test_f29_no_environment_switch_turns_the_guard_off(self):
+        for value in (None, "0", ""):
+            extra = {} if value is None else {"CTEM_HOOKS": value}
+            rc, out, err = self.hook("pre", {"toolName": "bash", "toolArgs": {"command": "rm -rf x"}, "toolCallId": "z"}, **extra)
+            self.assertEqual((rc, out and out["permissionDecision"]), (0, "deny"), (value, err))
+        self.assertTrue(any(e["event"] == "pre_decision" for e in self.events()))
 
-    def test_f30_selfcheck_requires_ctem_hooks_and_pinned_effort(self):
-        def run(**kw):
+    def test_f30_selfcheck_requires_workspace_hook_config_and_pinned_effort(self):
+        ws = make_workspace(self)
+
+        def run(root, **kw):
             return subprocess.run([sys.executable, HOOK, "--selfcheck"], capture_output=True, text=True,
-                                  env=self.env(**kw)).returncode
-        self.assertEqual(run(CTEM_HOOKS=""), 1)
-        self.assertEqual(run(CTEM_MODEL="m", CTEM_EFFORT="medium"), 0)
-        self.assertEqual(run(CTEM_MODEL="m", CTEM_EFFORT="turbo"), 1)
+                                  env=self.env(CTEM_REPO_ROOT=root, **kw)).returncode
+        self.assertEqual(run(REPO, CTEM_MODEL="m", CTEM_EFFORT="medium"), 1)  # the kit source is not a workspace
+        self.assertEqual(run(ws, CTEM_MODEL="m", CTEM_EFFORT="medium"), 0)
+        self.assertEqual(run(ws, CTEM_MODEL="m", CTEM_EFFORT="turbo"), 1)
 
     def test_f31_session_header_records_model_and_effort(self):
         p = subprocess.run([sys.executable, HOOK, "--header"], capture_output=True, text=True,
@@ -360,7 +373,7 @@ class Launcher(Base):
         self.assertEqual((h["model"], h["reasoningEffort"]), ("m1", "medium"))
 
     def test_f32_launcher_refuses_unpinnable_or_unsafe_setup(self):
-        launcher = os.path.join(REPO, "scripts", "ctem-copilot.sh")
+        launcher = os.path.join(make_workspace(self), "scripts", "ctem-copilot.sh")
         fake = os.path.join(self.tmp, "bin")
         os.makedirs(fake)
         with open(os.path.join(fake, "copilot"), "w") as f:
@@ -376,38 +389,36 @@ class Launcher(Base):
         p = subprocess.run(["bash", launcher], capture_output=True, text=True, env=env, timeout=60)
         self.assertIn("reasoning-effort", p.stderr)
 
-    def test_f32_launcher_enables_hooks_without_user_export(self):
-        import shutil
-        root = tempfile.mkdtemp(prefix="ctem-launcher-")
-        os.makedirs(os.path.join(root, "scripts"))
-        os.makedirs(os.path.join(root, ".ctem"))
-        for f in ("ctem-copilot.sh", "ctem-scope-lock.py"):
-            shutil.copy(os.path.join(REPO, "scripts", f), os.path.join(root, "scripts", f))
-        shutil.copytree(os.path.join(REPO, ".ctem", "hooks"), os.path.join(root, ".ctem", "hooks"),
-                        ignore=shutil.ignore_patterns("__pycache__"))
-        shutil.copytree(os.path.join(REPO, ".github", "hooks"), os.path.join(root, ".github", "hooks"))
-        bindir = os.path.join(root, "bin")
+    def test_f32_launcher_refuses_to_run_in_the_kit_source(self):
+        p = subprocess.run(["bash", os.path.join(REPO, "scripts", "ctem-copilot.sh")], capture_output=True, text=True,
+                           env=self.env(), timeout=60)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("not a CTEM workspace", p.stderr)
+
+    def test_f32_launcher_guards_without_user_export(self):
+        root = make_workspace(self)
+        bindir = os.path.join(os.path.dirname(root), "bin")
         os.makedirs(bindir)
-        seen = os.path.join(root, "seen.txt")
+        seen = os.path.join(os.path.dirname(root), "seen.txt")
         with open(os.path.join(bindir, "copilot"), "w") as f:
             f.write('#!/bin/sh\ncase "$1" in --version) echo stub;; --help) echo "--reasoning-effort";; '
-                    '*) echo "CTEM_HOOKS=${CTEM_HOOKS-unset} MODEL=${CTEM_MODEL-unset} EFFORT=${CTEM_EFFORT-unset}" > "%s";; esac\n' % seen)
+                    '*) echo "MODEL=${CTEM_MODEL-unset} EFFORT=${CTEM_EFFORT-unset}" > "%s";; esac\n' % seen)
         os.chmod(os.path.join(bindir, "copilot"), 0o755)
         env = {k: v for k, v in os.environ.items() if not k.startswith(("CTEM_", "COPILOT_"))}
         env["PATH"] = bindir + os.pathsep + env["PATH"]
         subprocess.run([sys.executable, os.path.join(root, "scripts", "ctem-scope-lock.py"), "--target", "192.0.2.1",
                         "--ports", "80", "--session-id", "t"], check=True, capture_output=True, env=env)
-        cases = ((None, {}, "CTEM_HOOKS=1 MODEL=unset EFFORT=medium"),
-                 ("0", {"CTEM_MODEL": "m1", "CTEM_EFFORT": "high"}, "CTEM_HOOKS=1 MODEL=m1 EFFORT=high"))
-        for hooks, extra, want in cases:
-            e = dict(env, **extra)
-            if hooks is not None:
-                e["CTEM_HOOKS"] = hooks
+        cases = (({}, "MODEL=unset EFFORT=medium"),
+                 ({"CTEM_MODEL": "m1", "CTEM_EFFORT": "high", "CTEM_HOOKS": "0", "CTEM_NO_HARDEN": "1"}, "MODEL=m1 EFFORT=high"))
+        for extra, want in cases:
             p = subprocess.run(["bash", os.path.join(root, "scripts", "ctem-copilot.sh")], capture_output=True,
-                               text=True, env=e, cwd=root, timeout=60)
+                               text=True, env=dict(env, **extra), cwd=root, timeout=60)
             self.assertEqual(p.returncode, 0, p.stderr)
             with open(seen) as f:
                 self.assertEqual(f.read().strip(), want)
+            # guard files are always made read-only for the session
+            self.assertFalse(os.access(os.path.join(root, ".ctem", "hooks", "risk_rules.json"), os.W_OK))
+            self.assertFalse(os.access(os.path.join(root, ".github", "hooks", "ctem.json"), os.W_OK))
 
 
 class Skeletons(Base):
@@ -432,7 +443,9 @@ class VSCode(Base):
         return p.returncode, (json.loads(p.stdout) if p.stdout.strip() else None), p.stderr
 
     def test_f32_config_routes_every_event_through_wrapper(self):
-        with open(os.path.join(REPO, ".github", "hooks", "ctem.json")) as f:
+        # the kit source itself registers no hooks; only a workspace does
+        self.assertFalse(os.path.exists(os.path.join(REPO, ".github", "hooks")))
+        with open(os.path.join(REPO, "workspace-template", ".github", "hooks", "ctem.json")) as f:
             hooks = json.load(f)["hooks"]
         sys.path.insert(0, os.path.join(REPO, ".ctem", "hooks"))
         from ctem_hooks import handlers
@@ -449,9 +462,9 @@ class VSCode(Base):
         self.assertTrue(os.path.exists(os.path.join(self.tmp, ".ctem", "telemetry", "session-vsc1", "telemetry.jsonl")))
         self.assertFalse(os.path.exists(os.path.join(self.tmp, ".ctem", "telemetry", "default")))
 
-    def test_f34_wrapper_opt_out_is_a_no_op(self):
-        rc, out, _ = self.run_wrapper("pre", {"toolName": "bash", "toolArgs": {"command": "rm -rf x"}}, CTEM_HOOKS="0")
-        self.assertEqual((rc, out), (0, None))
+    def test_f34_wrapper_has_no_opt_out(self):
+        rc, out, err = self.run_wrapper("pre", {"toolName": "bash", "toolArgs": {"command": "rm -rf x"}}, CTEM_HOOKS="0")
+        self.assertEqual((rc, out and out["permissionDecision"]), (0, "deny"), err)
 
     def test_f35_local_harness_payload_is_blocked_not_ignored(self):
         for event in ("pre", "perm"):
@@ -460,8 +473,9 @@ class VSCode(Base):
             self.assertIn("Local harness", err)
 
     def test_f36_vscode_selfcheck_skips_effort_pin_but_requires_scope(self):
+        ws = make_workspace(self)
         p = subprocess.run([sys.executable, HOOK, "--selfcheck", "--vscode"], capture_output=True, text=True,
-                           env=self.env(CTEM_EFFORT=""))
+                           env=self.env(CTEM_EFFORT="", CTEM_REPO_ROOT=ws))
         res = {r["check"]: r["ok"] for r in json.loads(p.stdout)["results"]}
         self.assertNotIn("effort_pinned", res)
         self.assertTrue(res["scope_lock"] and res["hook_config"], p.stdout)

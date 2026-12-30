@@ -1,0 +1,16 @@
+# ctem-kit workspace. Private runtime data (targets, findings, evidence, consent records) never goes into git.
+/ctem-state.md
+/.ctem/ledger.json
+/.ctem/ledger.json.*
+/.ctem/evidence/
+/.ctem/telemetry/
+/.ctem/scope.lock.json
+/.ctem/upgrade-backup/
+/reports/sessions/*
+!/reports/sessions/TEMPLATE.md
+/reports/assets/*
+!/reports/assets/TEMPLATE.md
+# Reviewed, shareable reports go in reports/export/ (not ignored).
+__pycache__/
+*.pyc
+.DS_Store

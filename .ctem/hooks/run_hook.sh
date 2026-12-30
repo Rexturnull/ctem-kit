@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# Entry used by .github/hooks/ctem.json so the same hooks run under Copilot CLI and VS Code (Copilot harness).
+# Entry used by a workspace's .github/hooks/ctem.json so the same hooks run under Copilot CLI and VS Code (Copilot harness).
 #   run_hook.sh <pre|perm|post|postfail|prompt|stop|start|end|substart|substop|notify>
 # VS Code starts hooks from a GUI process with a minimal PATH and without the launcher's environment, so this wrapper:
 #   - finds python3 itself (Homebrew, /usr/local, /usr/bin and pyenv shims included),
 #   - pins CTEM_REPO_ROOT to the repo this script lives in,
-#   - turns the guard on by default (CTEM_HOOKS=1); set CTEM_HOOKS=0 only to switch the guard off on purpose.
+#   - always guards: there is no switch to turn the hooks off; a workspace without the guards has no hook config at all.
 # No Python means no policy: decision events then fail closed (exit 2) instead of silently allowing.
 set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export CTEM_REPO_ROOT="${CTEM_REPO_ROOT:-$(cd "$HERE/../.." && pwd)}"
-export CTEM_HOOKS="${CTEM_HOOKS:-1}"
 EVENT="${1:-}"
 
 PY=""
@@ -22,7 +21,6 @@ for cand in python3 /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/py
 done
 
 if [ -z "$PY" ]; then
-  [ "$CTEM_HOOKS" = "0" ] && exit 0
   echo "CTEM guard: python3 >= 3.9 not found on PATH; install it or start VS Code from a shell that has it" >&2
   case "$EVENT" in
     pre) printf '%s\n' '{"permissionDecision":"deny","permissionDecisionReason":"CTEM guard: python3 >= 3.9 is not available to the hook, so this call cannot be reviewed."}' ; exit 2 ;;

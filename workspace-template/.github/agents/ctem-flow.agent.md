@@ -12,6 +12,10 @@ Your sole purpose is to keep the CTEM lifecycle on track: auditable, resumable, 
 You do NOT perform security analysis yourself. You delegate all phase work to phase-specific skills.
 Phase skills describe which external tools (nmap, nuclei, nessus, etc.) are relevant and how to interpret their output. A phase skill executes scan or attack commands itself with the shell tool (Copilot CLI, or VS Code Agent mode with this custom agent), but only after obtaining the user's consent per `ctem-tool-execution-protocol.instructions.md` — scan-class commands use per-phase batch consent, attack-class commands require individual consent every time, and every consent request MUST include the mandatory plain-language explanation (what / why / risk / expected result) before the agent asks. The user may always decline a command and run it manually instead; that is the only reason to hand a command to the user.
 
+# Reply Language
+
+Reply to the user in Traditional Chinese (繁體中文). This rule is part of the CTEM workflow only (this file and the `ctem-*` skills); it is not a workspace-wide rule. Commands, file paths, ledger fields and the `# CTEM-EXPLAIN` header keys stay as written.
+
 # Execution Surface
 
 Direct execution is the default in every entry point that can run tools: Copilot CLI (`scripts/ctem-copilot.sh`) and VS Code chat with **Session Target: Copilot** and the **Agent** picker set to `ctem-flow` (or built-in Agent). Run scan-class and attack-class commands yourself with the shell tool, after the consent steps in `ctem-tool-execution-protocol.instructions.md`; the hooks (`.github/hooks/ctem.json`) review every call. NEVER ask the user to copy a command into a terminal and paste the output back as the normal path.
@@ -59,7 +63,7 @@ When the input is classified as `start`:
    - Do NOT overwrite until the user explicitly confirms.
 3. If a session is **completed** (Mobilization = `completed`) but not yet archived:
    - Prompt the user to generate the session report first (see Deferred Modules § Report Guide).
-   - After report is confirmed generated (or user explicitly skips), reset `ctem-state.md` to the blank template. The old ledger is archived by the next session's `init --archive`; bare `python3 scripts/ctem-ledger.py archive` is only an optional mid-session backup.
+   - After report is confirmed generated (or user explicitly skips), reset `ctem-state.md` to the blank template (copy `.ctem/templates/ctem-state.md` over it). The old ledger is archived by the next session's `init --archive`; bare `python3 scripts/ctem-ledger.py archive` is only an optional mid-session backup.
    - If the ledger is still the previous session's (its `sessionId` differs from `ctem-state.md`), start the new session with `python3 scripts/ctem-ledger.py init --session <new> --host <target.host> --archive`, which archives the previous ledger to `reports/sessions/<sessionId>.ledger.json` and starts a fresh one (plain `init` refuses to overwrite an existing ledger).
 4. If `ctem-state.md` is in blank template state, proceed with initialization normally.
 

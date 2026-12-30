@@ -26,7 +26,7 @@ class Plumbing(unittest.TestCase):
         self.state = os.path.join(self.tmp, "ctem-state.md")
         with open(self.state, "w") as f:
             f.write("| Current Phase | Validation |\n")
-        os.environ.update(CTEM_RUN_DIR=self.run_dir, CTEM_STATE_FILE=self.state, CTEM_REPO_ROOT=REPO, CTEM_HOOKS="1")
+        os.environ.update(CTEM_RUN_DIR=self.run_dir, CTEM_STATE_FILE=self.state, CTEM_REPO_ROOT=REPO)
         os.environ.pop("CTEM_GATE_RETRIES", None)
         self.saved = (list(sv.CHECKS), list(gate.BLOCKERS))
         sv.CHECKS[:] = []

@@ -20,7 +20,6 @@ def checks(require_scope=False, pin_effort=True):
     def add(name, ok, detail=""):
         results.append({"check": name, "ok": bool(ok), "detail": detail})
 
-    add("ctem_hooks_enabled", os.environ.get("CTEM_HOOKS") == "1", "CTEM_HOOKS=1 is required (set by scripts/ctem-copilot.sh or .ctem/hooks/run_hook.sh)")
     effort = os.environ.get("CTEM_EFFORT")
     if pin_effort and (effort is not None or require_scope):
         add("model", True, os.environ.get("CTEM_MODEL") or "Copilot CLI default (CTEM_MODEL unset)")
@@ -53,7 +52,7 @@ def checks(require_scope=False, pin_effort=True):
         slow = [e for e in ("preToolUse", "permissionRequest") if any(float(h.get("timeoutSec", 30)) > 10 for h in hooks.get(e, []))]
         add("hook_config", not missing and not slow, "missing=%s slow=%s" % (missing, slow))
     except Exception as e:  # noqa: BLE001
-        add("hook_config", False, str(e))
+        add("hook_config", False, "%s (run this in a workspace created by scripts/ctem-init-workspace.py)" % e)
     if rules is not None:
         for cmd, want in PROBES.items():
             d = policy.decide({"toolName": "bash", "toolArgs": {"command": cmd}, "cwd": str(repo_root())}, rules=rules)

@@ -11,9 +11,9 @@ python3 tests/hooks/test_fault_injection.py                      # fault-injecti
 python3 .ctem/hooks/ctem_hook.py --selfcheck [--require-scope]   # health check
 ```
 
-**Guarded sessions:** `scripts/ctem-copilot.sh` (Copilot CLI) and VS Code Copilot Chat Agent mode / `ctem-flow` with Session Target: Copilot. Both go through `.ctem/hooks/run_hook.sh` (finds python3, defaults `CTEM_HOOKS=1`, per-session run dir; `CTEM_HOOKS=0` opts out). Ask/Plan have no shell tool and the Local harness is blocked; see `docs/vscode-hooks.md`. Python invoked directly without the wrapper does nothing unless `CTEM_HOOKS=1`. Getting started: `docs/getting-started.md`; supported environments: `docs/getting-started.md#supported-environments`.
+**Guarded sessions:** `scripts/ctem-copilot.sh` (Copilot CLI) and VS Code Copilot Chat Agent mode / `ctem-flow` with Session Target: Copilot. Both go through `.ctem/hooks/run_hook.sh` (finds python3, per-session run dir; no opt-out). Ask/Plan have no shell tool and the Local harness is blocked; see `docs/vscode-hooks.md`. The hooks are registered only in a workspace created by `scripts/ctem-init-workspace.py`; the kit checkout has no `.github/hooks/`. Getting started: `docs/getting-started.md`; supported environments: `docs/getting-started.md#supported-environments`.
 
-Env: `CTEM_MODEL` (optional; unset = the Copilot CLI default model), `CTEM_EFFORT` (default medium), `CTEM_AGENT`, `CTEM_NO_HARDEN=1`, `CTEM_HOOK_BUDGET` (seconds, default 3), `CTEM_SENSITIVE_READ_EXTRA` (`:`-separated extra globs the agent may not read, e.g. a private notes folder). The launcher exports `CTEM_HOOKS=1` and the model/effort it actually uses, so you do not export them yourself.
+Env: `CTEM_MODEL` (optional; unset = the Copilot CLI default model), `CTEM_EFFORT` (default medium), `CTEM_AGENT`, `CTEM_HOOK_BUDGET` (seconds, default 3), `CTEM_SENSITIVE_READ_EXTRA` (`:`-separated extra globs the agent may not read, e.g. a private notes folder). The launcher exports the model/effort it actually uses, so you do not export them yourself.
 
 ## Decision flow (preToolUse)
 

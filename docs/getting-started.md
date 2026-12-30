@@ -18,24 +18,31 @@ for the Copilot CLI: command-review hooks, a scope lock, an observation–hypoth
 
 See [Supported environments](#supported-environments).
 
-## 2. Install into a project
+## 2. Create a dedicated workspace
 
-ctem-kit is a template folder. Either clone it and work inside it, or copy it into an existing project.
-
-```bash
-git clone https://github.com/Rexturnull/ctem-kit.git my-assessment
-cd my-assessment
-```
-
-To add it to an existing repository, copy these paths into the project root: `.github/`, `.ctem/`, `scripts/`,
-`reports/`, `ctem-state.md` (and `tests/hooks/` if you want the tests).
-
-Check the install:
+The kit checkout is the source. You work in a separate **workspace** folder created from it; the hooks are registered
+only there (the kit checkout has no `.github/hooks/` and is not guarded).
 
 ```bash
-python3 --version
-python3 tests/hooks/test_fault_injection.py
+git clone https://github.com/Rexturnull/ctem-kit.git
+python3 -m unittest discover -s ctem-kit/tests/hooks      # check the kit on this host
+python3 ctem-kit/scripts/ctem-init-workspace.py ~/ctem/my-assessment
+cd ~/ctem/my-assessment
+python3 .ctem/hooks/ctem_hook.py --selfcheck              # hook health check
 ```
+
+The target folder must be new or empty. The installer copies the hooks, risk rules, ledger schema, the launcher, the
+scope-lock and ledger scripts, the prompt, agent, skills, instructions and templates, seeds a blank `ctem-state.md`,
+and writes `.gitignore` and `.ctem/workspace.json` (kit version). Use `--dry-run` to see what it would do.
+
+**Do not embed the kit into an existing project.** The hooks review every tool call of every agent chat in the folder,
+not only CTEM chats: unknown tools are denied, scans and script runs ask for approval, writes to `scripts/` and
+`.github/hooks/` are denied and a scope lock is required. The CTEM reply language (繁體中文) is set only in the
+`ctem-flow` agent, the `/ctem-flow` prompt and the `ctem-*` skills, so other chats keep their language, but their
+approvals would still change. Use one workspace per assessment environment instead.
+
+To upgrade a workspace after pulling a newer kit, or to move a workspace in the old layout (a clone of the kit used
+as the workspace), see [upgrade.md](upgrade.md).
 
 ## 3. Define the scope and lock it
 
@@ -59,12 +66,13 @@ the scope, re-run the command (the lock file is made read-only while a session r
 CTEM_AGENT=ctem-flow scripts/ctem-copilot.sh
 ```
 
-The launcher runs a preflight check, starts Copilot with an isolated `COPILOT_HOME`, pins the model, turns the hooks on
-(`CTEM_HOOKS=1`) and writes telemetry. Only sessions started through it are guarded. It refuses `--allow-all`,
+The launcher runs a preflight check, starts Copilot with an isolated `COPILOT_HOME`, pins the model, hardens the guard files
+(read-only) and writes telemetry. It refuses to start outside a workspace. Copilot CLI sessions started without it
+still load the workspace hooks, but without the isolated home, pinned model or telemetry run. It refuses `--allow-all`,
 `--yolo`, `COPILOT_ALLOW_ALL` and similar blanket approvals.
 
-Environment: `CTEM_MODEL` (optional; unset uses the Copilot CLI default model, set it to override), `CTEM_EFFORT` (default `medium`), `CTEM_AGENT`, `CTEM_NO_HARDEN=1`,
-`CTEM_HOOK_BUDGET`. `CTEM_MODEL` must name a model available to your account (check `/model`); the launcher refuses `--model` as an extra argument.
+Environment: `CTEM_MODEL` (optional; unset uses the Copilot CLI default model, set it to override), `CTEM_EFFORT` (default `medium`), `CTEM_AGENT`,
+`CTEM_HOOK_BUDGET`. No variable turns the hooks or the hardening off. `CTEM_MODEL` must name a model available to your account (check `/model`); the launcher refuses `--model` as an extra argument.
 
 At the prompt:
 
@@ -76,7 +84,7 @@ At the prompt:
 
 The same hooks run in VS Code when the chat uses **Session Target: Copilot** (Agent mode or the `ctem-flow` custom agent):
 
-1. Open the folder in a **trusted** workspace; keep `chat.useHooks` on and tool **Permissions on Manual** (auto-approve levels may skip the hook's confirmation).
+1. Open the workspace folder (created in step 2) as a **trusted** workspace; keep `chat.useHooks` on and tool **Permissions on Manual** (auto-approve levels may skip the hook's confirmation).
 2. In a terminal: `python3 .ctem/hooks/ctem_hook.py --selfcheck --vscode` (create the scope lock first with `scripts/ctem-scope-lock.py`).
 3. In Chat choose the **ctem-flow** agent (or Agent mode) and run `/ctem-flow`. The agent runs scans itself through the shell tool; each command shows the hook's confirmation, and you never copy commands or paste output.
 
@@ -138,29 +146,42 @@ conclusion; that is your review.
 
 ## 6. Where things are stored
 
-| Path | Content | Tracked in git |
-|------|---------|----------------|
-| `ctem-state.md` | Live session state: phase status, findings, transition log | yes |
-| `.ctem/ledger.json` | Observation–hypothesis ledger; only `scripts/ctem-ledger.py` writes it | no |
-| `.ctem/evidence/` | Raw scan output that ledger rows cite | no |
-| `.ctem/telemetry/<run>/` | Hook decisions and merged Copilot events per launcher run | no |
-| `.ctem/scope.lock.json` | Locked scope | no |
-| `reports/sessions/` | One report per finished session (template: `TEMPLATE.md`) | templates only |
-| `reports/assets/` | One long-lived profile per asset | yes |
+All paths are inside the workspace. The workspace `.gitignore` keeps private runtime data out of a plain `git add`.
+
+| Path | Content | Kind | Plain `git add` |
+|------|---------|------|-----------------|
+| `ctem-state.md` | Live session state: phase status, findings, transition log | private | ignored |
+| `.ctem/templates/ctem-state.md` | Blank state used to reset `ctem-state.md` | template | added |
+| `.ctem/ledger.json` | Observation–hypothesis ledger; only `scripts/ctem-ledger.py` writes it | private | ignored |
+| `.ctem/evidence/` | Raw scan output that ledger rows cite | private | ignored |
+| `.ctem/telemetry/<run>/` | Hook decisions and merged Copilot events per launcher run | private | ignored |
+| `.ctem/scope.lock.json` | Locked scope | private | ignored |
+| `reports/sessions/` | One report per finished session (template: `TEMPLATE.md`) | private | templates only |
+| `reports/assets/` | One long-lived profile per asset (template: `TEMPLATE.md`) | private | templates only |
+| `reports/export/` | Reports you reviewed and chose to share | shareable | added |
+| `.ctem/upgrade-backup/` | Files replaced by `--upgrade` | private | ignored |
 
 Check or render the ledger: `python3 scripts/ctem-ledger.py check` and `python3 scripts/ctem-ledger.py render-md`.
 The next session is started with `ctem-ledger.py init --session <id> --host <host> --archive`, which archives the old
-ledger to `reports/sessions/<sessionId>.ledger.json`. Ledger rows, evidence and reports contain target data: review them
-before sharing.
+ledger to `reports/sessions/<sessionId>.ledger.json`. Ledger rows, evidence and reports contain target data. To share a
+report, review it and copy it to `reports/export/`; the agent does this only when you ask. `git add -f` and files git
+already tracks bypass `.gitignore`.
 
 ## 7. Run the tests
 
 No dependencies are needed; the suites are standard-library `unittest` files (CI runs the same command in
 `.github/workflows/tests.yml`):
 
+In the kit checkout:
+
 ```bash
 python3 -m unittest discover -s tests/hooks
-CTEM_HOOKS=1 CTEM_RUN_DIR=/tmp/ctem-selfcheck python3 .ctem/hooks/ctem_hook.py --selfcheck   # hook health check (add --require-scope after locking)
+```
+
+In a workspace, the hook health check (add `--require-scope` after locking, `--vscode` for VS Code):
+
+```bash
+python3 .ctem/hooks/ctem_hook.py --selfcheck
 ```
 
 `tests/hooks/gen_ledger_fixtures.py` regenerates the ledger conformance fixtures.

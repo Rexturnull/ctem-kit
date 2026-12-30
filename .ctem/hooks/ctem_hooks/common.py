@@ -28,8 +28,8 @@ def scope_lock_path():
 
 
 def rules_path():
-    env = os.environ.get("CTEM_RULES")
-    return Path(env) if env else HOOKS_DIR / "risk_rules.json"
+    # Always the rules file next to the hook code: no environment variable may swap in other rules.
+    return HOOKS_DIR / "risk_rules.json"
 
 
 def state_file_path():

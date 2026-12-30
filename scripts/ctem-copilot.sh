@@ -2,8 +2,8 @@
 # Launch GitHub Copilot CLI for a CTEM session with the hook guardrails active.
 #   scripts/ctem-copilot.sh [extra copilot args]
 # Env: CTEM_MODEL (optional; default is the Copilot CLI's own default model), CTEM_EFFORT (default medium), CTEM_AGENT (optional custom agent),
-#      CTEM_NO_HARDEN=1 (skip chmod a-w), CTEM_GATE_RETRIES.
-# Only sessions started here are guarded (CTEM_HOOKS=1); a copilot started any other way is unguarded.
+#      CTEM_GATE_RETRIES.
+# Run it inside a workspace created by scripts/ctem-init-workspace.py; the hooks there review every tool call.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,6 +12,8 @@ EFFORT="${CTEM_EFFORT:-medium}"
 HOOK="$REPO/.ctem/hooks/ctem_hook.py"
 
 die() { echo "ctem-copilot: $*" >&2; exit 1; }
+
+[ -f "$REPO/.github/hooks/ctem.json" ] || die "$REPO is not a CTEM workspace (no .github/hooks/ctem.json). Create one from the ctem-kit checkout: python3 scripts/ctem-init-workspace.py <dir>"
 
 command -v copilot >/dev/null 2>&1 || die "copilot CLI not found in PATH (see docs/getting-started.md)"
 command -v python3 >/dev/null 2>&1 || die "python3 not found in PATH"
@@ -52,8 +54,6 @@ export COPILOT_HOME="$RUN_DIR/copilot-home"
 export CTEM_RUN_DIR="$RUN_DIR"
 export CTEM_REPO_ROOT="$REPO"
 unset COPILOT_ALLOW_ALL
-# Switches the hooks on for this session only; it is a guard switch, not an approval, so every consent is still a human key.
-export CTEM_HOOKS=1
 # The hooks read the pinned model and effort from the environment; export the values actually used (model only when set).
 if [ -n "$MODEL" ]; then export CTEM_MODEL="$MODEL"; else unset CTEM_MODEL; fi
 export CTEM_EFFORT="$EFFORT"
@@ -65,13 +65,11 @@ python3 "$HOOK" --selfcheck --require-scope >"$RUN_DIR/preflight.json" || {
 
 python3 "$HOOK" --header || die "could not write the telemetry session header"
 
-if [ -z "${CTEM_NO_HARDEN:-}" ]; then
-  # Make guard files read-only so a stray write fails even if a rule has a gap (chmod itself is denied to the agent).
-  for f in "$REPO/.ctem/scope.lock.json" "$REPO/.ctem/hooks/risk_rules.json" "$REPO/.ctem/hooks/ctem_hook.py" \
-           "$REPO/.ctem/hooks/ctem_hooks/"*.py "$REPO/.ctem/hooks/run_hook.sh" "$REPO/.github/hooks/ctem.json"; do
-    [ -f "$f" ] && chmod a-w "$f"
-  done
-fi
+# Make guard files read-only so a stray write fails even if a rule has a gap (chmod itself is denied to the agent).
+for f in "$REPO/.ctem/scope.lock.json" "$REPO/.ctem/hooks/risk_rules.json" "$REPO/.ctem/hooks/ctem_hook.py" \
+         "$REPO/.ctem/hooks/ctem_hooks/"*.py "$REPO/.ctem/hooks/run_hook.sh" "$REPO/.github/hooks/ctem.json"; do
+  [ -f "$f" ] && chmod a-w "$f"
+done
 
 # Backup deny list, generated from the same rules file the hook uses.
 DENY_ARGS=()

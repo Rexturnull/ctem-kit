@@ -11,11 +11,15 @@ import unittest
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 HOOKS = os.path.join(REPO, ".ctem", "hooks")
-USER_DOCS = ["README.md", "README.zh-TW.md", "docs/getting-started.md", "docs/vscode-hooks.md", ".ctem/hooks/README.md",
-             "reports/README.md"]
+TEMPLATE = "workspace-template"
+USER_DOCS = ["README.md", "README.zh-TW.md", "docs/getting-started.md", "docs/vscode-hooks.md", "docs/upgrade.md",
+             ".ctem/hooks/README.md", TEMPLATE + "/README.md", TEMPLATE + "/reports/README.md",
+             TEMPLATE + "/reports/export/README.md"]
 PATH_PREFIXES = (".github/", ".ctem/", "scripts/", "docs/", "tests/", "reports/")
 # Paths that the docs name as locations of other tools (VS Code settings), not as files of this kit.
 EXTERNAL = {".github/copilot/settings.json"}
+# Written into a workspace by scripts/ctem-init-workspace.py (MARKER), so it is not a file of the kit checkout.
+GENERATED = {".ctem/workspace.json"}
 FENCE = re.compile(r"^```.*?^```", re.M | re.S)
 TICK = re.compile(r"`([^`\n]+)`")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
@@ -40,14 +44,16 @@ def tracked_files():
 
 
 def git_ignored(rel):
+    """Ignored in the kit checkout or, for a workspace path, by the workspace .gitignore."""
     try:
-        return subprocess.run(["git", "check-ignore", "-q", "--no-index", rel], cwd=REPO).returncode == 0
+        return any(subprocess.run(["git", "check-ignore", "-q", "--no-index", r], cwd=REPO).returncode == 0
+                   for r in (rel, TEMPLATE + "/" + rel))
     except OSError:
         return False
 
 
 def instruction_docs():
-    return sorted(os.path.relpath(p, REPO) for p in glob.glob(os.path.join(REPO, ".github", "**", "*.md"), recursive=True)
+    return sorted(os.path.relpath(p, REPO) for p in glob.glob(os.path.join(REPO, TEMPLATE, ".github", "**", "*.md"), recursive=True)
                   if ".zh-TW." not in p and "/skill-creator/" not in p)
 
 
@@ -93,8 +99,9 @@ class DocsMatchCode(unittest.TestCase):
             cls.dirs |= set("/".join(parts[:i]) for i in range(1, len(parts)))
 
     def exists(self, rel):
+        """A path of the kit checkout, or a workspace path that comes from workspace-template/."""
         rel = rel.rstrip("/")
-        return rel in self.tracked or rel in self.dirs
+        return any(r in self.tracked or r in self.dirs for r in (rel, TEMPLATE + "/" + rel))
 
     def test_referenced_paths_exist(self):
         bad = []
@@ -104,7 +111,7 @@ class DocsMatchCode(unittest.TestCase):
                 tok = span.split()[0].rstrip(":,.;)").split("#")[0] if span.split() else ""
                 if not tok.startswith(PATH_PREFIXES) or re.search(r"[<*{$]|\.\.\.", tok):
                     continue
-                if tok not in EXTERNAL and not self.exists(tok) and not git_ignored(tok):
+                if tok not in EXTERNAL | GENERATED and not self.exists(tok) and not git_ignored(tok):
                     bad.append("%s: `%s`" % (doc, tok))
             for target in LINK.findall(TICK.sub("", FENCE.sub("", text))):
                 if re.match(r"^[a-z]+:", target) or target.startswith("#"):
@@ -133,6 +140,7 @@ class DocsMatchCode(unittest.TestCase):
 
     def test_other_script_flags_exist(self):
         known = {"ctem-scope-lock.py": py_flags("scripts/ctem-scope-lock.py") | {"--help"},
+                 "ctem-init-workspace.py": py_flags("scripts/ctem-init-workspace.py") | {"--help"},
                  "ctem_hook.py": py_flags(".ctem/hooks/ctem_hook.py") | set(re.findall(r'"(--[a-z-]+)"', read(".ctem/hooks/ctem_hooks/selfcheck.py")))}
         bad = []
         for doc in USER_DOCS + instruction_docs():
@@ -143,8 +151,8 @@ class DocsMatchCode(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_slash_commands_exist(self):
-        names = set(os.path.basename(p)[:-len(".prompt.md")] for p in glob.glob(os.path.join(REPO, ".github", "prompts", "*.prompt.md")))
-        names |= set(os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(REPO, ".github", "skills", "*", "SKILL.md")))
+        names = set(os.path.basename(p)[:-len(".prompt.md")] for p in glob.glob(os.path.join(REPO, TEMPLATE, ".github", "prompts", "*.prompt.md")))
+        names |= set(os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(REPO, TEMPLATE, ".github", "skills", "*", "SKILL.md")))
         bad = []
         for doc in USER_DOCS + instruction_docs():
             for m in re.finditer(r"(?<![\w./-])/(ctem-[a-z0-9-]*[a-z0-9])", read(doc)):
@@ -182,6 +190,16 @@ class DocsMatchCode(unittest.TestCase):
             self.assertEqual(required - listed, set(), "%s does not list these enforced deny codes" % doc)
             tables[doc] = sorted(listed)
         self.assertEqual(tables["README.md"], tables["README.zh-TW.md"])
+
+    def test_kit_checkout_is_not_a_workspace(self):
+        self.assertFalse([f for f in self.tracked if f.startswith(".github/") and not f.startswith((".github/workflows/", ".github/skills/skill-creator/"))],
+                         "user-facing workspace files belong in workspace-template/, not in the kit's .github/")
+        self.assertFalse(os.path.exists(os.path.join(REPO, ".github", "hooks")))
+        self.assertIn(TEMPLATE + "/.github/hooks/ctem.json", self.tracked)
+        for g in GENERATED:
+            self.assertIn('"%s"' % g, read("scripts/ctem-init-workspace.py"))
+        for doc in ("README.md", "README.zh-TW.md", "docs/getting-started.md"):
+            self.assertIn("ctem-init-workspace.py", read(doc), doc)
 
     def test_documented_gate_retry_default_matches_code(self):
         default = re.search(r'CTEM_GATE_RETRIES", "(\d+)"', read(".ctem/hooks/ctem_hooks/registration_gate.py")).group(1)

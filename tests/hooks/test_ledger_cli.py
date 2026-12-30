@@ -181,7 +181,7 @@ class CrossRun(CliCase):
         os.makedirs(self.env["CTEM_RUN_DIR"], exist_ok=True)
 
     def hook(self, event, payload):
-        env = dict(self.env, CTEM_HOOKS="1", CTEM_STATE_FILE=self.state)
+        env = dict(self.env, CTEM_STATE_FILE=self.state)
         p = subprocess.run([sys.executable, self.HOOK, event], input=json.dumps(payload), env=env, capture_output=True, text=True, timeout=30)
         self.assertEqual(p.returncode, 0, p.stderr)
         return json.loads(p.stdout) if p.stdout.strip() else None

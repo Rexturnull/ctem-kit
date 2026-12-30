@@ -33,5 +33,6 @@ For each in-scope asset after report generation:
 After report and asset profiles are confirmed:
 
 - The old ledger is archived by the next session's `init --archive` (see below), which copies `.ctem/ledger.json` to `reports/sessions/<sessionId>.ledger.json` and starts a fresh ledger. Bare `python3 scripts/ctem-ledger.py archive` is only an optional backup, e.g. right after the report is confirmed.
-- Reset `ctem-state.md` to the blank template (all phases `not_started`, logs cleared, the ledger block between the `ctem-ledger` markers emptied)
+- Reset `ctem-state.md` to the blank template `.ctem/templates/ctem-state.md` (all phases `not_started`, logs cleared, the ledger block between the `ctem-ledger` markers emptied)
+- Session reports, asset profiles, the ledger and evidence are private runtime data (git-ignored in the workspace). Copy a report to `reports/export/` only when the user asks to share it, after the user has reviewed it; `reports/export/` is the only report folder that `git add` picks up.
 - Notify the user that the session is archived and a new session can begin; the next session starts with `python3 scripts/ctem-ledger.py init --session <new-session-id> --host <target.host> --archive` (see Scoping)
