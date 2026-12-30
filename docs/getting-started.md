@@ -37,7 +37,7 @@ and writes `.gitignore` and `.ctem/workspace.json` (kit version). Use `--dry-run
 
 **Do not embed the kit into an existing project.** The hooks review every tool call of every agent chat in the folder,
 not only CTEM chats: unknown tools are denied, scans and script runs ask for approval, writes to `scripts/` and
-`.github/hooks/` are denied and a scope lock is required. The CTEM reply language (繁體中文) is set only in the
+`.github/hooks/` are denied and a scope lock is required. The CTEM reply language (the user's own language) is set only in the
 `ctem-flow` agent, the `/ctem-flow` prompt and the `ctem-*` skills, so other chats keep their language, but their
 approvals would still change. Use one workspace per assessment environment instead.
 

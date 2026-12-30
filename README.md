@@ -110,9 +110,9 @@ Use one folder per assessment environment, created by `scripts/ctem-init-workspa
   chat in the folder, not only CTEM chats: unknown tools are denied, scans and script runs ask for approval, writes to
   `scripts/` or `.github/hooks/` are denied, and a scope lock is required. Normal coding chats in that project would hit
   these rules. The installer therefore refuses a folder that is not empty; embedding the kit by hand is not supported.
-- **Reply language.** The CTEM workflow answers in Traditional Chinese (繁體中文). That rule lives only in the
+- **Reply language.** The CTEM workflow answers in the language the user writes in (if unclear, the language of the user's first message in the session). That rule lives only in the
   `ctem-flow` agent, the `/ctem-flow` prompt and the `ctem-*` skills; `copilot-instructions.md` contains no language
-  rule, so other chats keep their normal language. To change the CTEM reply language, edit the "Reply Language" line
+  rule, so other chats keep their normal language. To change this rule, edit the "Reply Language" line
   in those files in `workspace-template/` and upgrade your workspaces.
 - **The kit checkout is not a workspace.** It has no hook config, so developing the kit is not guarded and
   `scripts/ctem-copilot.sh` refuses to start there. There is no environment variable or switch that turns the guards

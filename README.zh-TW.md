@@ -105,7 +105,7 @@ cd ~/ctem/my-assessment
 每個評估環境使用一個由 `scripts/ctem-init-workspace.py` 建立的資料夾，裡面不放其他東西。
 
 - **為什麼不放進既有專案？** `.github/hooks/ctem.json` 的 hook 會審查資料夾內每個 agent 對話的每次工具呼叫，不只 CTEM 對話：未知工具被拒絕、掃描與執行腳本需要核准、寫入 `scripts/` 或 `.github/hooks/` 被拒絕，且需要範圍鎖。該專案的一般寫程式對話也會受這些規則影響。因此安裝程式拒絕非空資料夾；不支援手動嵌入。
-- **回覆語言。** CTEM 流程以繁體中文回覆。這條規則只寫在 `ctem-flow` agent、`/ctem-flow` prompt 與 `ctem-*` skill 中；`copilot-instructions.md` 沒有語言規則，其他對話維持原本語言。要改 CTEM 的回覆語言，修改 `workspace-template/` 中這些檔案的「Reply Language」一行，再升級工作區。
+- **回覆語言。** CTEM 流程以使用者書寫的語言回覆；若不明確，則使用該 session 中使用者第一則訊息的語言。這條規則只寫在 `ctem-flow` agent、`/ctem-flow` prompt 與 `ctem-*` skill 中；`copilot-instructions.md` 沒有語言規則，其他對話維持原本語言。要調整這條規則，修改 `workspace-template/` 中這些檔案的「Reply Language」一行，再升級工作區。
 - **kit checkout 不是工作區。** 它沒有 hook 設定，所以開發 kit 時不受防護，`scripts/ctem-copilot.sh` 也拒絕在那裡啟動。工作區內沒有任何環境變數或開關可以關閉防護。
 
 工作區內的分類：

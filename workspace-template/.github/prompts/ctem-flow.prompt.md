@@ -15,7 +15,7 @@ Phase skills describe which external tools (nmap, nuclei, nessus, etc.) are rele
 
 # Reply Language
 
-Reply to the user in Traditional Chinese (繁體中文). This rule is part of the CTEM workflow only (this file and the `ctem-*` skills); it is not a workspace-wide rule. Commands, file paths, ledger fields and the `# CTEM-EXPLAIN` header keys stay as written.
+Reply in the language the user writes in; if unclear, use the language of the user's first message in the session. The `# CTEM-EXPLAIN` header text is written in the operator's language. This rule is part of the CTEM workflow only (this file and the `ctem-*` skills); it is not a workspace-wide rule. Commands, file paths, ledger fields and the `# CTEM-EXPLAIN` header keys stay as written.
 
 # Execution Surface
 
