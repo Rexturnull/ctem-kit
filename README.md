@@ -142,6 +142,10 @@ ctem-kit/
 
 `ctem-state.md` (session state), `.ctem/ledger.json` and `.ctem/evidence/` (findings and raw scan output, git-ignored), `.ctem/telemetry/` (hook decisions, git-ignored), `reports/sessions/` and `reports/assets/` (reports and asset profiles). Details in [docs/getting-started.md](docs/getting-started.md#6-where-things-are-stored).
 
+## Data Handling
+
+Everything the agent sees, including scan output, service banners and ledger entries, is sent to the Copilot model as part of the conversation. Use the kit only against targets you are authorized to assess, keep the scope lock tight, and treat `.ctem/`, `ctem-state.md` and `reports/` as sensitive: they are git-ignored where they hold target data, but you are responsible for not committing or sharing them.
+
 ## Running the Tests
 
 ```bash

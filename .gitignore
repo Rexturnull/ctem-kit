@@ -1,6 +1,3 @@
-# ── Skill generation prompts (internal only) ──────────────────────
-GenSkillPrompt/
-
 # ── Chinese (zh-TW) variants ──────────────────────────────────────
 # Exclude all *.zh-TW.* files anywhere in the tree …
 *.zh-TW.*

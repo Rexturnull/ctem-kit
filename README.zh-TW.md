@@ -144,6 +144,10 @@ ctem-kit/
 
 `ctem-state.md`（工作階段狀態）、`.ctem/ledger.json` 與 `.ctem/evidence/`（發現與原始掃描輸出，已被 git 忽略）、`.ctem/telemetry/`（hook 決策，已被 git 忽略）、`reports/sessions/` 與 `reports/assets/`（報告與資產檔案）。詳見 [docs/getting-started.zh-TW.md](docs/getting-started.zh-TW.md#6-資料存放位置)。
 
+## 資料處理提醒
+
+代理看到的所有內容，包括掃描輸出、服務 banner 與帳本紀錄，都會作為對話的一部分送到 Copilot 模型。請只對你已獲授權評估的目標使用本工具組，並把範圍鎖定收緊；`.ctem/`、`ctem-state.md` 與 `reports/` 視為敏感資料：含目標資料的部分已被 git 忽略，但不提交、不外流仍是你的責任。
+
 ## 執行測試
 
 ```bash
