@@ -64,6 +64,15 @@ workspace later: `python3 ctem-kit/scripts/ctem-init-workspace.py --upgrade ~/ct
    ```
 4. The flow controller reads `ctem-state.md`, guides you through all five phases, handles transitions and manages backtracking
 
+**Using VS Code instead of the CLI:**
+
+1. Open the workspace folder in VS Code and choose **Trust** when asked (hooks do not run in an untrusted folder). Keep the setting `chat.useHooks` on.
+2. After locking the scope (step 1 above), run in the VS Code terminal: `python3 .ctem/hooks/ctem_hook.py --selfcheck --vscode`. Every check must be `ok`.
+3. In the Chat view set **Session Target: Copilot**, pick the **ctem-flow** agent (or Agent mode), and set Permissions to **Manual** (Allow all / auto-approve may skip the hook's confirmation).
+4. Type the `/ctem-flow` prompt from step 3. The agent runs commands itself and each one is reviewed by the hook; you never copy commands or paste output. Ask and Plan cannot run commands, so switch to ctem-flow / Agent.
+
+Quick check that the guard is active, and known limits: [docs/vscode-hooks.md](docs/vscode-hooks.md) sections 4 and 5.
+
 **Consent tiers (CLI and VS Code Agent):** read-only and local commands run freely; scans and probes need one approval per phase and category; attacks, exploits, script files and unclassified commands need your approval every time; destructive or DoS commands are always denied. See [docs/getting-started.md](docs/getting-started.md#5-consent-tiers).
 
 #### Option B: Run Individual Phases

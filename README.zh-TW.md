@@ -60,7 +60,14 @@ cd ~/ctem/my-assessment
    ```
 4. 流程控制器會讀取 `ctem-state.md`，引導你完成五個階段、處理階段轉換與回溯
 
-**VS Code：** 在 Session Target 為 Copilot 的 Agent 模式或 `ctem-flow` agent 下，agent 自行執行指令、hook 逐一審查，不需複製貼上；Ask 與 Plan 無法執行指令，請切換。
+**改用 VS Code（不用 CLI）時：**
+
+1. 用 VS Code 開啟工作區資料夾，詢問時選擇**信任**（不信任的資料夾不會執行 hook）。設定 `chat.useHooks` 保持開啟。
+2. 鎖定範圍（上面第 1 步）後，在 VS Code 終端機執行：`python3 .ctem/hooks/ctem_hook.py --selfcheck --vscode`，每一項都必須是 `ok`。
+3. 在 Chat 畫面把 **Session Target 設為 Copilot**，agent 選 **ctem-flow**（或 Agent 模式），權限（Permissions）設為 **Manual**（Allow all／自動核准可能會略過 hook 的確認）。
+4. 輸入上面第 3 步的 `/ctem-flow` 指令。agent 會自行執行指令、hook 逐一審查，不需要複製指令或貼回輸出。Ask 與 Plan 無法執行指令，請切換到 ctem-flow／Agent。
+
+確認防護是否生效的快速檢查與已知限制：[docs/vscode-hooks.md](docs/vscode-hooks.md) 第 4、5 節（英文）。
 
 **同意分級（CLI 與 VS Code Agent）：** 唯讀與本機指令直接執行；掃描與探測每個階段每個類別需同意一次；攻擊、利用、執行腳本檔與未分類指令每次都需你同意；破壞性或 DoS 指令一律拒絕。詳見 [docs/getting-started.md](docs/getting-started.md#5-consent-tiers)（英文）。
 
