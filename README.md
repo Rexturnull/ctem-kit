@@ -50,7 +50,7 @@ cd ~/ctem/my-assessment
 `ctem-init-workspace.py` copies the hooks, scripts, prompts, agent, skills, instructions and templates into the new
 folder and writes a `.gitignore` that keeps private runtime data out of git. Keep the kit checkout to upgrade the
 workspace later: `python3 ctem-kit/scripts/ctem-init-workspace.py --upgrade ~/ctem/my-assessment` (see
-[docs/upgrade.md](docs/upgrade.md), which also covers workspaces in the old in-repo layout).
+[docs/upgrade.md](docs/upgrade.md)).
 
 ### How to Use
 

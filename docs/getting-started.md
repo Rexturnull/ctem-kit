@@ -41,8 +41,8 @@ not only CTEM chats: unknown tools are denied, scans and script runs ask for app
 `ctem-flow` agent, the `/ctem-flow` prompt and the `ctem-*` skills, so other chats keep their language, but their
 approvals would still change. Use one workspace per assessment environment instead.
 
-To upgrade a workspace after pulling a newer kit, or to move a workspace in the old layout (a clone of the kit used
-as the workspace), see [upgrade.md](upgrade.md).
+To upgrade a workspace after pulling the kit, or to start a new workspace with the data of an existing one, see
+[upgrade.md](upgrade.md).
 
 ## 3. Define the scope and lock it
 

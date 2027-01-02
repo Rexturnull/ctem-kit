@@ -24,15 +24,15 @@ Consequences for CTEM:
 - In the Copilot harness the shell tool is the same `bash` tool Copilot CLI uses (the docs expose it as `{{shellToolName}}`). The legacy name `run_in_terminal` belongs to the deprecated Local harness.
 - **Ask mode cannot run tools, so it cannot run scans at all.** The kit does not fake this: use **Agent** or the **ctem-flow** custom agent.
 
-## 2. What this kit changed
+## 2. How the kit supports VS Code
 
-| Area | Change |
+| Area | How it works |
 |---|---|
-| `.github/hooks/ctem.json` (in a workspace; source: `workspace-template/.github/hooks/ctem.json`) | Each event now runs `bash .ctem/hooks/run_hook.sh <event>` with `cwd: "."` instead of `exec python3`, so it works when VS Code starts hooks from a GUI process. Event names are unchanged, so Copilot CLI still reads it. |
+| `.github/hooks/ctem.json` (in a workspace; source: `workspace-template/.github/hooks/ctem.json`) | Each event runs `bash .ctem/hooks/run_hook.sh <event>` with `cwd: "."`, so it works when VS Code starts hooks from a GUI process. The same file is read by Copilot CLI. |
 | `.ctem/hooks/run_hook.sh` | Finds python3 >= 3.9 even with a minimal PATH, pins `CTEM_REPO_ROOT`; there is no switch that turns the guard off. If python is missing, `preToolUse` / `permissionRequest` fail closed. |
-| `.ctem/hooks/ctem_hook.py` | Without a launcher-provided `CTEM_RUN_DIR`, state (telemetry, consent grants, turn counters) goes to `.ctem/telemetry/session-<sessionId>/`, so a batch-consent grant cannot leak into another chat session. A snake_case `tool_name` payload (Local harness) is blocked with exit 2 and a message instead of being silently ignored. `--selfcheck --vscode` = preflight without the CLI effort pin. |
-| Scope lock | Still `.ctem/scope.lock.json`, located relative to the script (not the shell's cwd). Create it with `scripts/ctem-scope-lock.py` before starting. |
-| Prompts, agent, skills | The agent runs scan and attack commands itself through its shell tool (consent tiers below) instead of asking you to copy commands out and paste output back. Ask / Plan are detected and redirected. |
+| `.ctem/hooks/ctem_hook.py` | Without a launcher-provided `CTEM_RUN_DIR`, state (telemetry, consent grants, turn counters) goes to `.ctem/telemetry/session-<sessionId>/`, so a batch-consent grant cannot leak into another chat session. A snake_case `tool_name` payload (Local harness) is blocked with exit 2 and a message. `--selfcheck --vscode` = preflight without the CLI effort pin. |
+| Scope lock | `.ctem/scope.lock.json`, located relative to the script (not the shell's cwd). Create it with `scripts/ctem-scope-lock.py` before starting. |
+| Prompts, agent, skills | The agent runs scan and attack commands itself through its shell tool (consent tiers below); you never copy commands out or paste output back. Ask / Plan are detected and redirected. |
 
 ## 3. Consent tiers in VS Code
 

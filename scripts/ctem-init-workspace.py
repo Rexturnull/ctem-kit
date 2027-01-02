@@ -2,7 +2,7 @@
 """Create or upgrade a dedicated CTEM workspace from this ctem-kit checkout (stdlib only, Python 3.9+).
 
   python3 scripts/ctem-init-workspace.py <dir>                      create a new workspace (dir must be new or empty)
-  python3 scripts/ctem-init-workspace.py <dir> --import-from <old>  ... and copy the private data of an old workspace
+  python3 scripts/ctem-init-workspace.py <dir> --import-from <old>  ... and copy the private data of an existing workspace
   python3 scripts/ctem-init-workspace.py --upgrade <dir>            update the kit files of an existing workspace
 
 The kit source is the single source of truth: the hooks (.ctem/hooks), the ledger schema (.ctem/schema) and the
@@ -268,7 +268,7 @@ def main(argv=None):
     ap.add_argument("workspace", help="workspace folder to create, or to upgrade with --upgrade")
     ap.add_argument("--upgrade", action="store_true", help="update the kit files of an existing workspace; keeps all data")
     ap.add_argument("--import-from", type=Path, help="with a new workspace: copy ctem-state.md, ledger, evidence, telemetry, "
-                    "scope lock and reports from this old workspace (the old one is not changed)")
+                    "scope lock and reports from this existing workspace (the source is not changed)")
     ap.add_argument("--dry-run", action="store_true", help="print what would change without writing anything")
     a = ap.parse_args(argv)
     ws = Path(a.workspace).expanduser().resolve()

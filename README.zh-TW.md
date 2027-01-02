@@ -46,7 +46,7 @@ python3 ctem-kit/scripts/ctem-init-workspace.py ~/ctem/my-assessment
 cd ~/ctem/my-assessment
 ```
 
-`ctem-init-workspace.py` 會把 hook、腳本、prompt、agent、skill、instructions 與範本複製到新資料夾，並寫入讓私有執行資料不進 git 的 `.gitignore`。保留 kit checkout 以便日後升級：`python3 ctem-kit/scripts/ctem-init-workspace.py --upgrade ~/ctem/my-assessment`（見 [docs/upgrade.md](docs/upgrade.md)，英文，也涵蓋舊版 in-repo 版面的工作區）。
+`ctem-init-workspace.py` 會把 hook、腳本、prompt、agent、skill、instructions 與範本複製到新資料夾，並寫入讓私有執行資料不進 git 的 `.gitignore`。保留 kit checkout 以便日後升級：`python3 ctem-kit/scripts/ctem-init-workspace.py --upgrade ~/ctem/my-assessment`（見 [docs/upgrade.md](docs/upgrade.md)，英文）。
 
 ### 使用方式
 
