@@ -11,24 +11,24 @@ reports/
 ├── assets/                ← 資產檔案：每台機器一份，長期追蹤
 │   ├── TEMPLATE.md
 │   └── 10.0.0.1.md        （範例）
-└── export/                ← 你檢視過、決定要分享的報告（唯一會被 git add 收錄的報告資料夾）
+└── export/                ← 你檢查過、決定要分享的報告（唯一會被 git add 加入的報告資料夾）
 ```
 
-## 私有資料與可分享的報告
+## 私人資料與可分享的報告
 
-`sessions/` 與 `assets/` 內除了 `TEMPLATE.md` 以外的檔案含有目標資料，在工作區的 `.gitignore` 中被忽略，`git add` 不會收錄。
-要分享某份報告時，自己先檢視並去除敏感內容，再把它複製到 `export/`；只有 `export/` 內的檔案會被版本控制。
+`sessions/` 和 `assets/` 裡，除了 `TEMPLATE.md` 以外的檔案都含有目標資料。工作區的 `.gitignore` 會忽略它們，`git add` 不會加入。
+要分享某份報告時，請先自己檢查、拿掉敏感內容，再複製到 `export/`。只有 `export/` 裡的檔案會被 git 追蹤。
 
-## 兩層資料模型
+## 兩種資料
 
-| 維度 | 位置 | 用途 | 生命週期 |
+| 種類 | 位置 | 用途 | 生命週期 |
 |------|------|------|----------|
-| **Session Report** | `sessions/` | 一輪 CTEM 的完整快照（橫切面） | 每輪建立一份，完成後封存 |
-| **Asset Profile** | `assets/` | 單台機器的長期風險追蹤（縱切面） | 首次發現時建立，每輪更新 |
+| **Session Report** | `sessions/` | 一輪 CTEM 的完整紀錄（這一輪的全貌） | 每輪一份，完成後封存 |
+| **Asset Profile** | `assets/` | 單台機器的長期風險追蹤（這台機器的歷史） | 第一次發現時建立，每輪更新 |
 
-## 關聯方式
+## 兩者怎麼對應
 
-兩者透過 **Session ID** 和 **Asset ID** 互相引用：
+兩者用 **Session ID** 和 **Asset ID** 互相對應：
 
 - Session Report 的 `Exposure Summary` 列出每個暴露所屬的 Asset ID
 - Asset Profile 的 `Exposure Registry` 記錄每個暴露首次/末次出現的 Session ID
@@ -46,15 +46,15 @@ Session Report (S-002)          Asset Profile (ASSET-001)
 └─────────────────────┘         └─────────────────────────┘
 ```
 
-## 跨輪風險升級偵測
+## 跨輪風險升高偵測
 
-當 agent 執行 Prioritization 階段時：
+agent 執行 Prioritization 階段時會：
 
 1. 讀取目標資產的 `reports/assets/<asset>.md`
-2. 比對 `Exposure Registry` 中前輪嚴重性 vs 本輪評估結果
-3. 若嚴重性升高，在 Session Report 的 `Risk Changes Detected` 表中標記
+2. 把 `Exposure Registry` 裡上一輪的嚴重性，和這一輪的評估結果比對
+3. 如果嚴重性升高，就記在 Session Report 的 `Risk Changes Detected` 表
 4. 更新 Asset Profile 的 `Severity History` 欄位（例如 `Low (S-001) → High (S-002)`）
-5. ctem-flow 的回溯檢查據此決定是否需要回溯至 Prioritization
+5. ctem-flow 的回溯檢查會依此判斷要不要回到 Prioritization
 
 ## 命名慣例
 
@@ -66,9 +66,9 @@ Session Report (S-002)          Asset Profile (ASSET-001)
 | Asset ID | `ASSET-XXX` | `ASSET-001` |
 | Exposure ID | `EXP-XXX` | `EXP-001` |
 
-## 欄位寫入權責表（Field Ownership）
+## 誰負責寫哪個欄位（Field Ownership）
 
-以下表格明確定義 Asset Profile (`reports/assets/`) 中每個區塊由哪個階段負責寫入，避免重複或衝突。
+下表列出 Asset Profile（`reports/assets/`）每個區塊由哪個階段負責寫入，避免重複寫或互相衝突。
 
 | Asset Profile 區塊 | 欄位 | Primary Writer | Secondary Writer | 說明 |
 |---------------------|------|----------------|-----------------|------|
@@ -85,13 +85,13 @@ Session Report (S-002)          Asset Profile (ASSET-001)
 | **Notes** | CIA Assessment comment | Phase 1 (Scoping) | — | HTML 註解記錄評估詳情 |
 | **Notes** | Validation notes | Phase 4 (Validation) | — | inconclusive 結果標記等 |
 
-> **規則**：Primary Writer 為欄位的主要寫入者。Secondary Writer 僅在其職責範圍內更新（如 Phase 4 更新驗證狀態）。未列於表中的階段可**讀取**但不可修改非其職責的欄位。
+> **規則**：Primary Writer 是該欄位的主要寫入者。Secondary Writer 只能更新自己負責的部分（例如 Phase 4 更新驗證狀態）。表中沒列到的階段可以**讀取**，但不能改不屬於自己的欄位。
 
-## 暴露狀態生命週期（Exposure Status Lifecycle）
+## 暴露狀態的變化（Exposure Status Lifecycle）
 
-以下定義 Exposure Registry 中 `Current Status` 的所有合法值與轉換規則。
+下面列出 Exposure Registry 裡 `Current Status` 可以用的值，以及狀態之間怎麼轉換。
 
-### 合法狀態值
+### 可用的狀態值
 
 | 狀態 | 設定者 | 定義 |
 |------|--------|------|
@@ -102,9 +102,9 @@ Session Report (S-002)          Asset Profile (ASSET-001)
 | `accepted` | Phase 5 (Mobilization) | 經業務決策接受風險，不修復 |
 | `reopened` | Phase 2 (Discovery) | 前輪已 mitigated 但本輪再次偵測到 |
 
-### 狀態轉換矩陣
+### 狀態轉換表
 
-下表定義所有合法的狀態轉換。未列出的轉換皆為不合法。
+下表列出所有允許的狀態轉換，沒列出的轉換都不允許。
 
 | 來源狀態 | 目標狀態 | 觸發者 | 條件 |
 |----------|----------|--------|------|
@@ -134,4 +134,4 @@ Session Report (S-002)          Asset Profile (ASSET-001)
                                              └──→ [false-positive]
 ```
 
-> **説明**：Discovery (Phase 2) 運用的 cross-session 狀態（`new`、`known`、`escalated`）為暫時性比對標記，最終寫入 Exposure Registry 時一律轉化為 `open`。其在 Discovery Summary 的 `Status` 欄位中保留，用於記錄縱向變化但不作為持久狀態。
+> **說明**：Discovery（Phase 2）跨 session 比對時用的 `new`、`known`、`escalated` 只是暫時的標記。寫進 Exposure Registry 時一律記成 `open`。這三個值會留在 Discovery Summary 的 `Status` 欄位，用來看前後變化，不是長期狀態。
