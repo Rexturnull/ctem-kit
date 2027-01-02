@@ -29,11 +29,15 @@ CTEM（Continuous Threat Exposure Management，持續威脅暴露管理）是 Ga
 
 ## 快速開始
 
-### 前置需求
+### 需要準備什麼
 
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli#installation)（受防護的自主執行），**或** [VS Code](https://code.visualstudio.com/) 搭配 GitHub Copilot Chat Agent 模式／`ctem-flow` agent（Session Target 選 Copilot，hook 同樣生效；Ask 與 Plan 無法執行指令，見 [docs/vscode-hooks.md](docs/vscode-hooks.md)，英文）
-- Python 3.9+（僅標準函式庫）、`git`、`bash`
-- 選用掃描工具：`nmap`、`nuclei`
+本 kit 建議在 **GitHub Copilot CLI**（推薦）或 **VS Code Copilot Chat 的 Agent 模式**中使用。請準備：
+
+- 可使用 GitHub Copilot 的 GitHub 帳號
+- 以下其一：[GitHub Copilot CLI](https://github.com/github/copilot-cli#installation)，或 [VS Code](https://code.visualstudio.com/) 加上 GitHub Copilot Chat 擴充套件
+- Python 3.9+（僅標準函式庫，不需 `pip install`）、`git`、`bash`
+- macOS 或 Linux；Windows 請使用 WSL
+- 選用：想讓 agent 執行的掃描工具，例如 `nmap`、`nuclei`
 
 ### 安裝：建立專用工作區
 
@@ -67,7 +71,7 @@ cd ~/ctem/my-assessment
 3. 在 Chat 畫面把 **Session Target 設為 Copilot**，agent 選 **ctem-flow**（或 Agent 模式），權限（Permissions）設為 **Manual**（Allow all／自動核准可能會略過 hook 的確認）。
 4. 輸入上面第 3 步的 `/ctem-flow` 指令。agent 會自行執行指令、hook 逐一審查，不需要複製指令或貼回輸出。Ask 與 Plan 無法執行指令，請切換到 ctem-flow／Agent。
 
-確認防護是否生效的快速檢查與已知限制：[docs/vscode-hooks.md](docs/vscode-hooks.md) 第 4、5 節（英文）。
+在 VS Code 中確認防護是否生效：見 [docs/getting-started.md](docs/getting-started.md#vs-code-copilot-chat-agent-mode)（英文）。
 
 **同意分級（CLI 與 VS Code Agent）：** 唯讀與本機指令直接執行；掃描與探測每個階段每個類別需同意一次；攻擊、利用、執行腳本檔與未分類指令每次都需你同意；破壞性或 DoS 指令一律拒絕。詳見 [docs/getting-started.md](docs/getting-started.md#5-consent-tiers)（英文）。
 
@@ -147,7 +151,7 @@ ctem-kit/
 ├── scripts/                             # ctem-init-workspace.py，以及會被複製的 ctem-copilot.sh、ctem-scope-lock.py、ctem-ledger.py
 ├── tests/hooks/                         # Hook、帳本、工作區與文件測試
 ├── .github/workflows/tests.yml          # CI
-└── docs/                                # getting-started.md、vscode-hooks.md、upgrade.md
+└── docs/                                # getting-started.md、upgrade.md
 ```
 
 工作區的版面與 `workspace-template/` 相同，再加上 `.ctem/hooks/`、`.ctem/schema/` 與 `scripts/` 中的三個執行腳本，因此以路徑表示的防護規則（例如 `scripts/**`、`.github/hooks/**`）在工作區內照樣適用。

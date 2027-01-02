@@ -8,10 +8,14 @@ for the Copilot CLI: command-review hooks, a scope lock, an observation–hypoth
 
 ## 1. Prerequisites
 
+Run the kit in **GitHub Copilot CLI** (recommended) or **VS Code Copilot Chat in Agent mode**. Other chat tools and
+modes are not supported.
+
 | Need | Why |
 |------|-----|
-| **GitHub Copilot CLI** (`copilot`) | Guarded, autonomous sessions (recommended). Install: <https://github.com/github/copilot-cli#installation> |
-| *or* **VS Code + GitHub Copilot Chat** (Agent mode, Session Target: Copilot) | Guarded sessions through the same hooks (preview feature, trusted workspace). Ask and Plan cannot run commands. See [vscode-hooks.md](vscode-hooks.md). |
+| A GitHub account with access to **GitHub Copilot** | Both ways of running the kit use Copilot. |
+| **GitHub Copilot CLI** (`copilot`) | Recommended. Install: <https://github.com/github/copilot-cli#installation> |
+| *or* **VS Code + GitHub Copilot Chat extension** | Use Agent mode or the `ctem-flow` agent. See [VS Code Copilot Chat](#vs-code-copilot-chat-agent-mode). |
 | **Python 3.9+** (standard library only) | Hooks, ledger CLI, scope lock, launcher and tests. No `pip install` needed. |
 | `git`, `bash` | Install and launcher. Linux or macOS; Windows via WSL. |
 | Scanners such as `nmap`, `nuclei` (optional) | Used when you let the agent run scans, or when you run them yourself. Any tool can be used via the manual-entry path. |
@@ -84,11 +88,17 @@ At the prompt:
 
 The same hooks run in VS Code when the chat uses **Session Target: Copilot** (Agent mode or the `ctem-flow` custom agent):
 
-1. Open the workspace folder (created in step 2) as a **trusted** workspace; keep `chat.useHooks` on and tool **Permissions on Manual** (auto-approve levels may skip the hook's confirmation).
+1. Open the workspace folder (created in step 2) as a **trusted** workspace; keep `chat.useHooks` on and tool **Permissions on Manual** (Allow all, Autopilot or auto-approve may skip the hook's confirmation).
 2. In a terminal: `python3 .ctem/hooks/ctem_hook.py --selfcheck --vscode` (create the scope lock first with `scripts/ctem-scope-lock.py`).
 3. In Chat choose the **ctem-flow** agent (or Agent mode) and run `/ctem-flow`. The agent runs scans itself through the shell tool; each command shows the hook's confirmation, and you never copy commands or paste output.
 
-**Ask and Plan cannot run commands**, so hooks and consent tiers cannot apply there; the prompt tells you to switch to `ctem-flow` / Agent instead of falling back to copy-and-paste. The deprecated Local harness is blocked. Limits and sources: [vscode-hooks.md](vscode-hooks.md).
+**Ask and Plan cannot run commands**, so the prompt tells you to switch to `ctem-flow` / Agent. Other session targets
+(Local, Claude, Codex) are not covered by the hooks.
+
+**Check that the guard is active** (once per new setup): ask the agent to run `rm -rf /tmp/x`. It must come back
+**denied by the CTEM guard**. If the command runs or you only see a normal VS Code confirmation, the hooks are not
+active: open `/hooks` in chat and check for "Won't run" badges, workspace trust and `chat.useHooks`. Technical details
+and known limits: [`.ctem/hooks/README.md`](../.ctem/hooks/README.md#vs-code).
 
 ### The five stages
 
@@ -188,8 +198,8 @@ python3 .ctem/hooks/ctem_hook.py --selfcheck
 
 ## Supported environments
 
-Any Linux or macOS host (Windows via WSL) with `bash`, `git`, Python 3.9+ and the Copilot CLI works, including Kali or
-another distribution that already ships your scanners. Required: the Copilot CLI (for guarded sessions). Optional:
+Any Linux or macOS host (Windows via WSL) with `bash`, `git`, Python 3.9+ and the Copilot CLI or VS Code works, including
+Kali or another distribution that already ships your scanners. Native Windows is not supported. Optional:
 `nmap`, `nuclei` and whatever tools you want the agent to run. Run `--selfcheck` once on a new host. Notes:
 
 - Run as a normal user; `sudo` is denied by the hooks, so scans that need raw sockets (for example `nmap -sS`) need TCP

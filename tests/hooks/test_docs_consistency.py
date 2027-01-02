@@ -12,7 +12,7 @@ import unittest
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 HOOKS = os.path.join(REPO, ".ctem", "hooks")
 TEMPLATE = "workspace-template"
-USER_DOCS = ["README.md", "README.zh-TW.md", "docs/getting-started.md", "docs/vscode-hooks.md", "docs/upgrade.md",
+USER_DOCS = ["README.md", "README.zh-TW.md", "docs/getting-started.md", "docs/upgrade.md",
              ".ctem/hooks/README.md", TEMPLATE + "/README.md", TEMPLATE + "/reports/README.md",
              TEMPLATE + "/reports/export/README.md"]
 PATH_PREFIXES = (".github/", ".ctem/", "scripts/", "docs/", "tests/", "reports/")

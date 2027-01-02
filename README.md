@@ -29,11 +29,15 @@ CTEM (Continuous Threat Exposure Management) is a five-phase framework introduce
 
 ## Quick Start
 
-### Prerequisites
+### What you need
 
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli#installation) (guarded, autonomous sessions), **or** [VS Code](https://code.visualstudio.com/) with GitHub Copilot Chat in Agent mode / the `ctem-flow` agent (same hooks with Session Target: Copilot; Ask and Plan cannot run commands, see [docs/vscode-hooks.md](docs/vscode-hooks.md))
-- Python 3.9+ (standard library only), `git`, `bash`
-- Optional scanners: `nmap`, `nuclei`
+The kit is meant to run in **GitHub Copilot CLI** (recommended) or **VS Code Copilot Chat in Agent mode**. Prepare:
+
+- A GitHub account with access to GitHub Copilot
+- One of: [GitHub Copilot CLI](https://github.com/github/copilot-cli#installation), or [VS Code](https://code.visualstudio.com/) with the GitHub Copilot Chat extension
+- Python 3.9+ (standard library only, no `pip install`), `git`, `bash`
+- macOS or Linux; on Windows use WSL
+- Optional: the scanners you want the agent to run, such as `nmap` and `nuclei`
 
 ### Install: create a dedicated workspace
 
@@ -71,7 +75,7 @@ workspace later: `python3 ctem-kit/scripts/ctem-init-workspace.py --upgrade ~/ct
 3. In the Chat view set **Session Target: Copilot**, pick the **ctem-flow** agent (or Agent mode), and set Permissions to **Manual** (Allow all / auto-approve may skip the hook's confirmation).
 4. Type the `/ctem-flow` prompt from step 3. The agent runs commands itself and each one is reviewed by the hook; you never copy commands or paste output. Ask and Plan cannot run commands, so switch to ctem-flow / Agent.
 
-Quick check that the guard is active, and known limits: [docs/vscode-hooks.md](docs/vscode-hooks.md) sections 4 and 5.
+To check that the guard is active in VS Code, see [docs/getting-started.md](docs/getting-started.md#vs-code-copilot-chat-agent-mode).
 
 **Consent tiers (CLI and VS Code Agent):** read-only and local commands run freely; scans and probes need one approval per phase and category; attacks, exploits, script files and unclassified commands need your approval every time; destructive or DoS commands are always denied. See [docs/getting-started.md](docs/getting-started.md#5-consent-tiers).
 
@@ -159,7 +163,7 @@ ctem-kit/
 ├── scripts/                             # ctem-init-workspace.py, plus ctem-copilot.sh, ctem-scope-lock.py, ctem-ledger.py (copied)
 ├── tests/hooks/                         # Hook, ledger, workspace and docs tests
 ├── .github/workflows/tests.yml          # CI
-└── docs/                                # getting-started.md, vscode-hooks.md, upgrade.md
+└── docs/                                # getting-started.md, upgrade.md
 ```
 
 A workspace has the same layout as `workspace-template/` plus `.ctem/hooks/`, `.ctem/schema/` and the three runtime
