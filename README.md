@@ -185,7 +185,20 @@ The kit has three kinds of rules. Only the first kind is checked by a program. D
 
 ### (a) Enforced by the program
 
-These apply in guarded sessions: started with the launcher `scripts/ctem-copilot.sh`, or in VS Code with Agent or `ctem-flow` and Session Target: Copilot, inside a workspace made by `scripts/ctem-init-workspace.py`. The **Code / event** column shows the deny reason code or the telemetry event that the guard records in `.ctem/telemetry/<run>/telemetry.jsonl`. `—` means the guard only prints a message.
+The rules below are blocked by the program itself, not just asked of the AI. Even if the AI tries to break one, it is
+stopped.
+
+They work only when both of these are true:
+
+- **You start the AI the right way**: with `scripts/ctem-copilot.sh` for Copilot CLI, or in VS Code with Agent mode or
+  `ctem-flow` (Session Target: Copilot).
+- **You are in a workspace folder**: one created with `scripts/ctem-init-workspace.py`.
+
+If either is missing, for example in Ask mode or in another folder, these rules do not apply.
+
+The last column, **Code / event**, is for checking later: when the program blocks something, it writes this code to
+`.ctem/telemetry/<run>/telemetry.jsonl`, so you can see which rule fired and why. `—` means the rule only shows a
+message on screen and writes no record.
 
 <!-- enforced-guards:start -->
 | Guard | Code / event | What happens | Implemented in |

@@ -185,7 +185,16 @@ ctem-kit/
 
 ### (a) 由程式強制
 
-在受防護的 session 裡有效：用啟動器 `scripts/ctem-copilot.sh` 啟動，或在 VS Code 用 Agent／`ctem-flow`（Session Target 為 Copilot），而且在 `scripts/ctem-init-workspace.py` 建立的工作區內。**代碼／事件**欄是該防護記錄的拒絕原因代碼，或寫進 `.ctem/telemetry/<run>/telemetry.jsonl` 的事件；`—` 表示只顯示訊息。
+下面這些規則是程式真的會擋，不是只靠提醒 AI。就算 AI 想違規，也會被擋下來。
+
+規則要生效，下面兩件事都要做到：
+
+- **用對的方式開啟 AI**：用 `scripts/ctem-copilot.sh` 啟動 Copilot CLI，或在 VS Code 用 Agent 模式／`ctem-flow`（Session Target 選 Copilot）。
+- **在工作區資料夾裡**：也就是用 `scripts/ctem-init-workspace.py` 建立的資料夾。
+
+少了任何一個，例如用 Ask 模式或在別的資料夾，這些規則就不會生效。
+
+表格最後一欄「**代碼／事件**」是留給事後查紀錄用的：程式擋下某件事時，會在 `.ctem/telemetry/<run>/telemetry.jsonl` 留下這個代號，之後可以查是哪條規則、為什麼擋。`—` 表示這條規則只在畫面上顯示提示，不另外留紀錄。
 
 <!-- enforced-guards:start -->
 | 防護 | 代碼／事件 | 效果 | 實作位置 |
