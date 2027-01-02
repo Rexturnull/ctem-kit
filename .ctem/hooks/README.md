@@ -1,6 +1,6 @@
-# CTEM hooks (v1.3 MVP)
+# CTEM hooks
 
-Guardrails for running CTEM sessions autonomously in GitHub Copilot CLI. Python 3.9+, standard library only.
+Guardrails for running CTEM sessions autonomously in GitHub Copilot CLI and VS Code Copilot Chat (Agent mode). Python 3.9+, standard library only.
 
 ## Use
 
